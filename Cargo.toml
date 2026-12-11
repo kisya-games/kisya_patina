@@ -24,8 +24,15 @@ categories = ["compilers", "parser-implementations"]
 
 [workspace.dependencies]
 thiserror = { version = "2.0.21", default-features = false }
+mlua = { version = "0.12.3", default-features = false, features = [
+  "lua54",
+  "vendored",
+] }
 
-# Pinned upstream sources, fetched by the justfile.
+# Pinned upstream sources, fetched by the justfile. The tl release is the crate version.
+[workspace.metadata.teal]
+sha256 = "2fa3211c37fdc48f56fd76c14d95463f7bbf3cec3f71ebca39f0b653e937274c"
+
 [workspace.metadata.tree-sitter-teal]
 rev    = "ac6b42ffb23d5d52b582c02508dd3524ac0ba3df"
 sha256 = "c7533f74677383c81a5e4f8f36cc956697ccafd4108c5cfa60713e941db4e386"
@@ -40,3 +47,12 @@ type-sitter          = { version = "0.10.1", default-features = false }
 [build-dependencies]
 cc = { version = "1.2", default-features = false }
 
+[dev-dependencies]
+full_moon     = "3.1.0"
+libtest-mimic = "0.8.2"
+mlua          = { workspace = true }
+similar       = "3.2.1"
+
+[[test]]
+name    = "conformance"
+harness = false
