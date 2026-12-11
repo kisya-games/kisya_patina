@@ -54,11 +54,12 @@ Compared to `tl` of the same version.
 
 | tl | kisya_patina | Status |
 |----|--------------|--------|
-| `tl.parse` | `parse` | yes for valid programs (the whole `tl` test suite and `tl.tl`); 9 invalid programs of the `tl` test suite are still accepted, e.g. unknown `<attributes>` or `record` inside `interface` |
+| `tl.parse` | `parse` | yes for valid programs (the whole `tl` test suite and `tl.tl`), including types and positions, which match the tree of `tl.parse`; 5 invalid programs of the `tl` test suite are still accepted, e.g. unknown `<attributes>` or keywords used as names |
 | `tl.generate`, `tl.pretty_print_ast` | `Program::generate`, `compile` | yes, default mode only (no `preserve_indent = false` fast mode) |
 | syntax error messages | `Error::Syntax` | no: position only, messages differ from `tl` |
 | compat53 insertion (`gen_compat`) | | TODO: needs resolution of global names |
-| `tl.check`, `tl.process`, `tl.load`, type errors and warnings | | TODO: type checker |
+| `tl.check`, type errors and warnings | `check`, `check_with`, `Session` | yes: the same errors and warnings as `tl` on every program of the `tl` test suite and on `tl.tl`; modules of `require` are found like `tl` does (`SearchPath`) or by any `ModuleResolver`; TODO: lax mode (`.lua` files), and the tree rewrites that only change generated code (macroexp expansion, compat-5.3 names, `is` on unions, eliding unused local types) |
+| `tl.process`, `tl.load` | | TODO: type checker |
 | `tl.get_types`, `tl.symbols_in_scope` | | TODO: type checker |
 
 ### Command line
@@ -70,12 +71,12 @@ Compared to `tl` of the same version.
 | `--gen-target` | same | yes |
 | `--gen-compat optional`/`required` | same | TODO: compat53 insertion |
 | `gen --check` | same | TODO: type checker |
-| `tl check` | `patina check` | TODO: type checker |
+| `tl check` | `patina check` | yes, same output, for what the type checker handles (see `tl.check` above); `.lua` inputs (lax mode) are TODO |
 | `tl types` | `patina types` | TODO: type checker |
 | `tl warnings` | `patina warnings` | yes |
 | `tl run` | `patina run` | TODO |
 | `tlconfig.lua` | same | yes, executed with Lua 5.4 (only the binary embeds Lua, the library does not) |
-| `--global-env-def`, `-I`, `--feat-arity`, `--wdisable`, `--werror` | same | accepted, no effect until the type checker exists |
+| `--global-env-def`, `-I`, `--feat-arity`, `--wdisable`, `--werror` | same | yes for `check`; no effect on `gen` |
 | `--version` | same | yes, prints the `tl` version |
 
 ## Development

@@ -1,5 +1,6 @@
 //! `patina`: drop-in replacement for the `tl` command line.
 
+mod check;
 mod config;
 
 use std::{
@@ -107,7 +108,7 @@ enum Command {
 
 /// Failure that ends the program with exit code 1 after printing a message.
 #[derive(Debug, thiserror::Error)]
-enum Fatal {
+pub enum Fatal {
     #[error("Error loading tlconfig.lua:\n{0}")]
     Config(#[from] config::ConfigError),
     #[error("Error: --global-env-def can be used only once.")]
@@ -120,6 +121,10 @@ enum Fatal {
     Write { file: String, err: io::Error },
     #[error("patina: {0} is not implemented yet")]
     Todo(&'static str),
+    #[error("{0}")]
+    Message(String),
+    #[error("patina: {0}")]
+    Check(#[from] kisya_patina::Error),
     #[error(
         "patina: generating compat53 code (`--gen-compat optional`, the default of tl) is not \
          implemented yet, pass `--gen-compat off`"
@@ -127,7 +132,8 @@ enum Fatal {
     Compat,
 }
 
-struct Settings {
+/// Settings of a command, from `tlconfig.lua` and the command line.
+pub struct Settings {
     config: Config,
     quiet: bool,
     pretend: bool,
@@ -199,7 +205,7 @@ fn run(cli: Cli) -> Result<ExitCode, Fatal> {
             gen_command(&settings, &file, check, keep_hashbang, output.as_deref())
         },
         Command::Warnings => Ok(warnings_command(&settings.config)),
-        Command::Check { .. } => Err(Fatal::Todo("`check` (type checking)")),
+        Command::Check { file } => check::check_command(&settings, &file),
         Command::Types { .. } => Err(Fatal::Todo("`types` (type checking)")),
         Command::Run { .. } => Err(Fatal::Todo("`run`")),
     }
@@ -254,7 +260,7 @@ fn gen_command(
     Ok(if errors.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE })
 }
 
-fn read_input(file: &str) -> Result<(String, String), Fatal> {
+pub fn read_input(file: &str) -> Result<(String, String), Fatal> {
     let open_err = |err| Fatal::Open { file: file.to_string(), err };
     if file == "-" {
         let mut source = String::new();
@@ -264,7 +270,7 @@ fn read_input(file: &str) -> Result<(String, String), Fatal> {
     Ok((file.to_string(), fs::read_to_string(file).map_err(open_err)?))
 }
 
-fn output_filename(file: &str) -> Option<String> {
+pub fn output_filename(file: &str) -> Option<String> {
     if file == "-" {
         return Some("-".to_string());
     }
