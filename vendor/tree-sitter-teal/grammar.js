@@ -379,7 +379,10 @@ module.exports = grammar({
     ),
 
     variadic_type: $ => prec(prec_type_op.index - 1, seq($._type, '...')),
-    _type_list_maybe_vararg: $ => seq(list($._type), optional(seq(',', $.variadic_type))),
+    _type_list_maybe_vararg: $ => choice(
+      seq(list($._type), optional(seq(',', $.variadic_type))),
+      $.variadic_type,
+    ),
     return_type: $ => choice(
       seq('(', ')'),
       $.variadic_type,
