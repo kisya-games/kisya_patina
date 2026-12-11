@@ -1,5 +1,198 @@
 [
   {
+    "type": "_expression",
+    "named": true,
+    "subtypes": [
+      {
+        "type": "anon_function",
+        "named": true
+      },
+      {
+        "type": "bin_op",
+        "named": true
+      },
+      {
+        "type": "boolean",
+        "named": true
+      },
+      {
+        "type": "function_call",
+        "named": true
+      },
+      {
+        "type": "identifier",
+        "named": true
+      },
+      {
+        "type": "index",
+        "named": true
+      },
+      {
+        "type": "nil",
+        "named": true
+      },
+      {
+        "type": "number",
+        "named": true
+      },
+      {
+        "type": "parenthesized_expression",
+        "named": true
+      },
+      {
+        "type": "string",
+        "named": true
+      },
+      {
+        "type": "table_constructor",
+        "named": true
+      },
+      {
+        "type": "type_cast",
+        "named": true
+      },
+      {
+        "type": "unary_op",
+        "named": true
+      },
+      {
+        "type": "varargs",
+        "named": true
+      }
+    ]
+  },
+  {
+    "type": "_statement",
+    "named": true,
+    "subtypes": [
+      {
+        "type": "break",
+        "named": true
+      },
+      {
+        "type": "do_statement",
+        "named": true
+      },
+      {
+        "type": "empty_statement",
+        "named": true
+      },
+      {
+        "type": "enum_declaration",
+        "named": true
+      },
+      {
+        "type": "function_call",
+        "named": true
+      },
+      {
+        "type": "function_statement",
+        "named": true
+      },
+      {
+        "type": "generic_for_statement",
+        "named": true
+      },
+      {
+        "type": "goto",
+        "named": true
+      },
+      {
+        "type": "if_statement",
+        "named": true
+      },
+      {
+        "type": "interface_declaration",
+        "named": true
+      },
+      {
+        "type": "label_statement",
+        "named": true
+      },
+      {
+        "type": "macroexp_statement",
+        "named": true
+      },
+      {
+        "type": "numeric_for_statement",
+        "named": true
+      },
+      {
+        "type": "record_declaration",
+        "named": true
+      },
+      {
+        "type": "repeat_statement",
+        "named": true
+      },
+      {
+        "type": "return_statement",
+        "named": true
+      },
+      {
+        "type": "type_declaration",
+        "named": true
+      },
+      {
+        "type": "var_assignment",
+        "named": true
+      },
+      {
+        "type": "var_declaration",
+        "named": true
+      },
+      {
+        "type": "while_statement",
+        "named": true
+      }
+    ]
+  },
+  {
+    "type": "_type",
+    "named": true,
+    "subtypes": [
+      {
+        "type": "function_type",
+        "named": true
+      },
+      {
+        "type": "parenthesized_type",
+        "named": true
+      },
+      {
+        "type": "simple_type",
+        "named": true
+      },
+      {
+        "type": "table_type",
+        "named": true
+      },
+      {
+        "type": "type_index",
+        "named": true
+      },
+      {
+        "type": "type_union",
+        "named": true
+      }
+    ]
+  },
+  {
+    "type": "anon_enum",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "enum_body",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "anon_function",
     "named": true,
     "fields": {
@@ -102,35 +295,11 @@
         ]
       },
       "type": {
-        "multiple": true,
+        "multiple": false,
         "required": false,
         "types": [
           {
-            "type": "(",
-            "named": false
-          },
-          {
-            "type": ")",
-            "named": false
-          },
-          {
-            "type": "function_type",
-            "named": true
-          },
-          {
-            "type": "simple_type",
-            "named": true
-          },
-          {
-            "type": "table_type",
-            "named": true
-          },
-          {
-            "type": "type_index",
-            "named": true
-          },
-          {
-            "type": "type_union",
+            "type": "_type",
             "named": true
           }
         ]
@@ -146,7 +315,7 @@
       "required": false,
       "types": [
         {
-          "type": "anon_function",
+          "type": "_expression",
           "named": true
         },
         {
@@ -154,55 +323,7 @@
           "named": true
         },
         {
-          "type": "bin_op",
-          "named": true
-        },
-        {
-          "type": "boolean",
-          "named": true
-        },
-        {
-          "type": "function_call",
-          "named": true
-        },
-        {
-          "type": "identifier",
-          "named": true
-        },
-        {
-          "type": "index",
-          "named": true
-        },
-        {
-          "type": "nil",
-          "named": true
-        },
-        {
-          "type": "number",
-          "named": true
-        },
-        {
-          "type": "parenthesized_expression",
-          "named": true
-        },
-        {
-          "type": "string",
-          "named": true
-        },
-        {
-          "type": "table_constructor",
-          "named": true
-        },
-        {
-          "type": "type_cast",
-          "named": true
-        },
-        {
-          "type": "unary_op",
-          "named": true
-        },
-        {
-          "type": "varargs",
+          "type": "variadic_type",
           "named": true
         }
       ]
@@ -232,59 +353,7 @@
         "required": true,
         "types": [
           {
-            "type": "anon_function",
-            "named": true
-          },
-          {
-            "type": "bin_op",
-            "named": true
-          },
-          {
-            "type": "boolean",
-            "named": true
-          },
-          {
-            "type": "function_call",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "index",
-            "named": true
-          },
-          {
-            "type": "nil",
-            "named": true
-          },
-          {
-            "type": "number",
-            "named": true
-          },
-          {
-            "type": "parenthesized_expression",
-            "named": true
-          },
-          {
-            "type": "string",
-            "named": true
-          },
-          {
-            "type": "table_constructor",
-            "named": true
-          },
-          {
-            "type": "type_cast",
-            "named": true
-          },
-          {
-            "type": "unary_op",
-            "named": true
-          },
-          {
-            "type": "varargs",
+            "type": "_expression",
             "named": true
           }
         ]
@@ -300,91 +369,15 @@
         ]
       },
       "right": {
-        "multiple": true,
+        "multiple": false,
         "required": true,
         "types": [
           {
-            "type": "(",
-            "named": false
-          },
-          {
-            "type": ")",
-            "named": false
-          },
-          {
-            "type": "anon_function",
+            "type": "_expression",
             "named": true
           },
           {
-            "type": "bin_op",
-            "named": true
-          },
-          {
-            "type": "boolean",
-            "named": true
-          },
-          {
-            "type": "function_call",
-            "named": true
-          },
-          {
-            "type": "function_type",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "index",
-            "named": true
-          },
-          {
-            "type": "nil",
-            "named": true
-          },
-          {
-            "type": "number",
-            "named": true
-          },
-          {
-            "type": "parenthesized_expression",
-            "named": true
-          },
-          {
-            "type": "simple_type",
-            "named": true
-          },
-          {
-            "type": "string",
-            "named": true
-          },
-          {
-            "type": "table_constructor",
-            "named": true
-          },
-          {
-            "type": "table_type",
-            "named": true
-          },
-          {
-            "type": "type_cast",
-            "named": true
-          },
-          {
-            "type": "type_index",
-            "named": true
-          },
-          {
-            "type": "type_union",
-            "named": true
-          },
-          {
-            "type": "unary_op",
-            "named": true
-          },
-          {
-            "type": "varargs",
+            "type": "_type",
             "named": true
           }
         ]
@@ -405,79 +398,7 @@
       "required": false,
       "types": [
         {
-          "type": "break",
-          "named": true
-        },
-        {
-          "type": "do_statement",
-          "named": true
-        },
-        {
-          "type": "enum_declaration",
-          "named": true
-        },
-        {
-          "type": "function_call",
-          "named": true
-        },
-        {
-          "type": "function_statement",
-          "named": true
-        },
-        {
-          "type": "generic_for_statement",
-          "named": true
-        },
-        {
-          "type": "goto",
-          "named": true
-        },
-        {
-          "type": "if_statement",
-          "named": true
-        },
-        {
-          "type": "interface_declaration",
-          "named": true
-        },
-        {
-          "type": "label",
-          "named": true
-        },
-        {
-          "type": "macroexp_statement",
-          "named": true
-        },
-        {
-          "type": "numeric_for_statement",
-          "named": true
-        },
-        {
-          "type": "record_declaration",
-          "named": true
-        },
-        {
-          "type": "repeat_statement",
-          "named": true
-        },
-        {
-          "type": "return_statement",
-          "named": true
-        },
-        {
-          "type": "type_declaration",
-          "named": true
-        },
-        {
-          "type": "var_assignment",
-          "named": true
-        },
-        {
-          "type": "var_declaration",
-          "named": true
-        },
-        {
-          "type": "while_statement",
+          "type": "_statement",
           "named": true
         }
       ]
@@ -492,79 +413,7 @@
       "required": false,
       "types": [
         {
-          "type": "break",
-          "named": true
-        },
-        {
-          "type": "do_statement",
-          "named": true
-        },
-        {
-          "type": "enum_declaration",
-          "named": true
-        },
-        {
-          "type": "function_call",
-          "named": true
-        },
-        {
-          "type": "function_statement",
-          "named": true
-        },
-        {
-          "type": "generic_for_statement",
-          "named": true
-        },
-        {
-          "type": "goto",
-          "named": true
-        },
-        {
-          "type": "if_statement",
-          "named": true
-        },
-        {
-          "type": "interface_declaration",
-          "named": true
-        },
-        {
-          "type": "label",
-          "named": true
-        },
-        {
-          "type": "macroexp_statement",
-          "named": true
-        },
-        {
-          "type": "numeric_for_statement",
-          "named": true
-        },
-        {
-          "type": "record_declaration",
-          "named": true
-        },
-        {
-          "type": "repeat_statement",
-          "named": true
-        },
-        {
-          "type": "return_statement",
-          "named": true
-        },
-        {
-          "type": "type_declaration",
-          "named": true
-        },
-        {
-          "type": "var_assignment",
-          "named": true
-        },
-        {
-          "type": "var_declaration",
-          "named": true
-        },
-        {
-          "type": "while_statement",
+          "type": "_statement",
           "named": true
         }
       ]
@@ -579,59 +428,7 @@
         "required": true,
         "types": [
           {
-            "type": "anon_function",
-            "named": true
-          },
-          {
-            "type": "bin_op",
-            "named": true
-          },
-          {
-            "type": "boolean",
-            "named": true
-          },
-          {
-            "type": "function_call",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "index",
-            "named": true
-          },
-          {
-            "type": "nil",
-            "named": true
-          },
-          {
-            "type": "number",
-            "named": true
-          },
-          {
-            "type": "parenthesized_expression",
-            "named": true
-          },
-          {
-            "type": "string",
-            "named": true
-          },
-          {
-            "type": "table_constructor",
-            "named": true
-          },
-          {
-            "type": "type_cast",
-            "named": true
-          },
-          {
-            "type": "unary_op",
-            "named": true
-          },
-          {
-            "type": "varargs",
+            "type": "_expression",
             "named": true
           }
         ]
@@ -642,83 +439,16 @@
       "required": false,
       "types": [
         {
-          "type": "break",
-          "named": true
-        },
-        {
-          "type": "do_statement",
-          "named": true
-        },
-        {
-          "type": "enum_declaration",
-          "named": true
-        },
-        {
-          "type": "function_call",
-          "named": true
-        },
-        {
-          "type": "function_statement",
-          "named": true
-        },
-        {
-          "type": "generic_for_statement",
-          "named": true
-        },
-        {
-          "type": "goto",
-          "named": true
-        },
-        {
-          "type": "if_statement",
-          "named": true
-        },
-        {
-          "type": "interface_declaration",
-          "named": true
-        },
-        {
-          "type": "label",
-          "named": true
-        },
-        {
-          "type": "macroexp_statement",
-          "named": true
-        },
-        {
-          "type": "numeric_for_statement",
-          "named": true
-        },
-        {
-          "type": "record_declaration",
-          "named": true
-        },
-        {
-          "type": "repeat_statement",
-          "named": true
-        },
-        {
-          "type": "return_statement",
-          "named": true
-        },
-        {
-          "type": "type_declaration",
-          "named": true
-        },
-        {
-          "type": "var_assignment",
-          "named": true
-        },
-        {
-          "type": "var_declaration",
-          "named": true
-        },
-        {
-          "type": "while_statement",
+          "type": "_statement",
           "named": true
         }
       ]
     }
+  },
+  {
+    "type": "empty_statement",
+    "named": true,
+    "fields": {}
   },
   {
     "type": "enum_body",
@@ -784,59 +514,7 @@
       "required": true,
       "types": [
         {
-          "type": "anon_function",
-          "named": true
-        },
-        {
-          "type": "bin_op",
-          "named": true
-        },
-        {
-          "type": "boolean",
-          "named": true
-        },
-        {
-          "type": "function_call",
-          "named": true
-        },
-        {
-          "type": "identifier",
-          "named": true
-        },
-        {
-          "type": "index",
-          "named": true
-        },
-        {
-          "type": "nil",
-          "named": true
-        },
-        {
-          "type": "number",
-          "named": true
-        },
-        {
-          "type": "parenthesized_expression",
-          "named": true
-        },
-        {
-          "type": "string",
-          "named": true
-        },
-        {
-          "type": "table_constructor",
-          "named": true
-        },
-        {
-          "type": "type_cast",
-          "named": true
-        },
-        {
-          "type": "unary_op",
-          "named": true
-        },
-        {
-          "type": "varargs",
+          "type": "_expression",
           "named": true
         }
       ]
@@ -860,36 +538,22 @@
           }
         ]
       },
+      "macroexp": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "macroexp",
+            "named": true
+          }
+        ]
+      },
       "type": {
-        "multiple": true,
+        "multiple": false,
         "required": true,
         "types": [
           {
-            "type": "(",
-            "named": false
-          },
-          {
-            "type": ")",
-            "named": false
-          },
-          {
-            "type": "function_type",
-            "named": true
-          },
-          {
-            "type": "simple_type",
-            "named": true
-          },
-          {
-            "type": "table_type",
-            "named": true
-          },
-          {
-            "type": "type_index",
-            "named": true
-          },
-          {
-            "type": "type_union",
+            "type": "_type",
             "named": true
           }
         ]
@@ -905,79 +569,7 @@
       "required": false,
       "types": [
         {
-          "type": "break",
-          "named": true
-        },
-        {
-          "type": "do_statement",
-          "named": true
-        },
-        {
-          "type": "enum_declaration",
-          "named": true
-        },
-        {
-          "type": "function_call",
-          "named": true
-        },
-        {
-          "type": "function_statement",
-          "named": true
-        },
-        {
-          "type": "generic_for_statement",
-          "named": true
-        },
-        {
-          "type": "goto",
-          "named": true
-        },
-        {
-          "type": "if_statement",
-          "named": true
-        },
-        {
-          "type": "interface_declaration",
-          "named": true
-        },
-        {
-          "type": "label",
-          "named": true
-        },
-        {
-          "type": "macroexp_statement",
-          "named": true
-        },
-        {
-          "type": "numeric_for_statement",
-          "named": true
-        },
-        {
-          "type": "record_declaration",
-          "named": true
-        },
-        {
-          "type": "repeat_statement",
-          "named": true
-        },
-        {
-          "type": "return_statement",
-          "named": true
-        },
-        {
-          "type": "type_declaration",
-          "named": true
-        },
-        {
-          "type": "var_assignment",
-          "named": true
-        },
-        {
-          "type": "var_declaration",
-          "named": true
-        },
-        {
-          "type": "while_statement",
+          "type": "_statement",
           "named": true
         }
       ]
@@ -992,79 +584,7 @@
       "required": false,
       "types": [
         {
-          "type": "break",
-          "named": true
-        },
-        {
-          "type": "do_statement",
-          "named": true
-        },
-        {
-          "type": "enum_declaration",
-          "named": true
-        },
-        {
-          "type": "function_call",
-          "named": true
-        },
-        {
-          "type": "function_statement",
-          "named": true
-        },
-        {
-          "type": "generic_for_statement",
-          "named": true
-        },
-        {
-          "type": "goto",
-          "named": true
-        },
-        {
-          "type": "if_statement",
-          "named": true
-        },
-        {
-          "type": "interface_declaration",
-          "named": true
-        },
-        {
-          "type": "label",
-          "named": true
-        },
-        {
-          "type": "macroexp_statement",
-          "named": true
-        },
-        {
-          "type": "numeric_for_statement",
-          "named": true
-        },
-        {
-          "type": "record_declaration",
-          "named": true
-        },
-        {
-          "type": "repeat_statement",
-          "named": true
-        },
-        {
-          "type": "return_statement",
-          "named": true
-        },
-        {
-          "type": "type_declaration",
-          "named": true
-        },
-        {
-          "type": "var_assignment",
-          "named": true
-        },
-        {
-          "type": "var_declaration",
-          "named": true
-        },
-        {
-          "type": "while_statement",
+          "type": "_statement",
           "named": true
         }
       ]
@@ -1257,63 +777,7 @@
         "required": true,
         "types": [
           {
-            "type": ",",
-            "named": false
-          },
-          {
-            "type": "anon_function",
-            "named": true
-          },
-          {
-            "type": "bin_op",
-            "named": true
-          },
-          {
-            "type": "boolean",
-            "named": true
-          },
-          {
-            "type": "function_call",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "index",
-            "named": true
-          },
-          {
-            "type": "nil",
-            "named": true
-          },
-          {
-            "type": "number",
-            "named": true
-          },
-          {
-            "type": "parenthesized_expression",
-            "named": true
-          },
-          {
-            "type": "string",
-            "named": true
-          },
-          {
-            "type": "table_constructor",
-            "named": true
-          },
-          {
-            "type": "type_cast",
-            "named": true
-          },
-          {
-            "type": "unary_op",
-            "named": true
-          },
-          {
-            "type": "varargs",
+            "type": "_expression",
             "named": true
           }
         ]
@@ -1322,10 +786,6 @@
         "multiple": true,
         "required": true,
         "types": [
-          {
-            "type": ",",
-            "named": false
-          },
           {
             "type": "identifier",
             "named": true
@@ -1358,59 +818,7 @@
         "required": true,
         "types": [
           {
-            "type": "anon_function",
-            "named": true
-          },
-          {
-            "type": "bin_op",
-            "named": true
-          },
-          {
-            "type": "boolean",
-            "named": true
-          },
-          {
-            "type": "function_call",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "index",
-            "named": true
-          },
-          {
-            "type": "nil",
-            "named": true
-          },
-          {
-            "type": "number",
-            "named": true
-          },
-          {
-            "type": "parenthesized_expression",
-            "named": true
-          },
-          {
-            "type": "string",
-            "named": true
-          },
-          {
-            "type": "table_constructor",
-            "named": true
-          },
-          {
-            "type": "type_cast",
-            "named": true
-          },
-          {
-            "type": "unary_op",
-            "named": true
-          },
-          {
-            "type": "varargs",
+            "type": "_expression",
             "named": true
           }
         ]
@@ -1421,11 +829,7 @@
       "required": false,
       "types": [
         {
-          "type": "break",
-          "named": true
-        },
-        {
-          "type": "do_statement",
+          "type": "_statement",
           "named": true
         },
         {
@@ -1434,74 +838,6 @@
         },
         {
           "type": "elseif_block",
-          "named": true
-        },
-        {
-          "type": "enum_declaration",
-          "named": true
-        },
-        {
-          "type": "function_call",
-          "named": true
-        },
-        {
-          "type": "function_statement",
-          "named": true
-        },
-        {
-          "type": "generic_for_statement",
-          "named": true
-        },
-        {
-          "type": "goto",
-          "named": true
-        },
-        {
-          "type": "if_statement",
-          "named": true
-        },
-        {
-          "type": "interface_declaration",
-          "named": true
-        },
-        {
-          "type": "label",
-          "named": true
-        },
-        {
-          "type": "macroexp_statement",
-          "named": true
-        },
-        {
-          "type": "numeric_for_statement",
-          "named": true
-        },
-        {
-          "type": "record_declaration",
-          "named": true
-        },
-        {
-          "type": "repeat_statement",
-          "named": true
-        },
-        {
-          "type": "return_statement",
-          "named": true
-        },
-        {
-          "type": "type_declaration",
-          "named": true
-        },
-        {
-          "type": "var_assignment",
-          "named": true
-        },
-        {
-          "type": "var_declaration",
-          "named": true
-        },
-        {
-          "type": "while_statement",
           "named": true
         }
       ]
@@ -1512,71 +848,11 @@
     "named": true,
     "fields": {
       "expr_key": {
-        "multiple": true,
+        "multiple": false,
         "required": false,
         "types": [
           {
-            "type": "[",
-            "named": false
-          },
-          {
-            "type": "]",
-            "named": false
-          },
-          {
-            "type": "anon_function",
-            "named": true
-          },
-          {
-            "type": "bin_op",
-            "named": true
-          },
-          {
-            "type": "boolean",
-            "named": true
-          },
-          {
-            "type": "function_call",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "index",
-            "named": true
-          },
-          {
-            "type": "nil",
-            "named": true
-          },
-          {
-            "type": "number",
-            "named": true
-          },
-          {
-            "type": "parenthesized_expression",
-            "named": true
-          },
-          {
-            "type": "string",
-            "named": true
-          },
-          {
-            "type": "table_constructor",
-            "named": true
-          },
-          {
-            "type": "type_cast",
-            "named": true
-          },
-          {
-            "type": "unary_op",
-            "named": true
-          },
-          {
-            "type": "varargs",
+            "type": "_expression",
             "named": true
           }
         ]
@@ -1604,13 +880,9 @@
         ]
       },
       "key": {
-        "multiple": true,
+        "multiple": false,
         "required": false,
         "types": [
-          {
-            "type": ".",
-            "named": false
-          },
           {
             "type": "identifier",
             "named": true
@@ -1628,40 +900,16 @@
         "required": false,
         "types": [
           {
-            "type": "(",
-            "named": false
-          },
-          {
-            "type": ")",
-            "named": false
-          },
-          {
             "type": ",",
             "named": false
           },
           {
-            "type": "function_type",
+            "type": "_type",
             "named": true
           },
           {
             "type": "is",
             "named": false
-          },
-          {
-            "type": "simple_type",
-            "named": true
-          },
-          {
-            "type": "table_type",
-            "named": true
-          },
-          {
-            "type": "type_index",
-            "named": true
-          },
-          {
-            "type": "type_union",
-            "named": true
           }
         ]
       },
@@ -1680,59 +928,7 @@
         "required": false,
         "types": [
           {
-            "type": "anon_function",
-            "named": true
-          },
-          {
-            "type": "bin_op",
-            "named": true
-          },
-          {
-            "type": "boolean",
-            "named": true
-          },
-          {
-            "type": "function_call",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "index",
-            "named": true
-          },
-          {
-            "type": "nil",
-            "named": true
-          },
-          {
-            "type": "number",
-            "named": true
-          },
-          {
-            "type": "parenthesized_expression",
-            "named": true
-          },
-          {
-            "type": "string",
-            "named": true
-          },
-          {
-            "type": "table_constructor",
-            "named": true
-          },
-          {
-            "type": "type_cast",
-            "named": true
-          },
-          {
-            "type": "unary_op",
-            "named": true
-          },
-          {
-            "type": "varargs",
+            "type": "_expression",
             "named": true
           },
           {
@@ -1825,6 +1021,48 @@
         "types": [
           {
             "type": "typeargs",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "label_statement",
+    "named": true,
+    "fields": {
+      "name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "label",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "macroexp",
+    "named": true,
+    "fields": {
+      "body": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "macroexp_body",
+            "named": true
+          }
+        ]
+      },
+      "signature": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "macroexp_signature",
             "named": true
           }
         ]
@@ -1958,6 +1196,16 @@
     "type": "metamethod",
     "named": true,
     "fields": {
+      "macroexp": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "macroexp",
+            "named": true
+          }
+        ]
+      },
       "name": {
         "multiple": false,
         "required": true,
@@ -1969,35 +1217,11 @@
         ]
       },
       "type": {
-        "multiple": true,
+        "multiple": false,
         "required": true,
         "types": [
           {
-            "type": "(",
-            "named": false
-          },
-          {
-            "type": ")",
-            "named": false
-          },
-          {
-            "type": "function_type",
-            "named": true
-          },
-          {
-            "type": "simple_type",
-            "named": true
-          },
-          {
-            "type": "table_type",
-            "named": true
-          },
-          {
-            "type": "type_index",
-            "named": true
-          },
-          {
-            "type": "type_union",
+            "type": "_type",
             "named": true
           }
         ]
@@ -2066,59 +1290,7 @@
         "required": true,
         "types": [
           {
-            "type": "anon_function",
-            "named": true
-          },
-          {
-            "type": "bin_op",
-            "named": true
-          },
-          {
-            "type": "boolean",
-            "named": true
-          },
-          {
-            "type": "function_call",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "index",
-            "named": true
-          },
-          {
-            "type": "nil",
-            "named": true
-          },
-          {
-            "type": "number",
-            "named": true
-          },
-          {
-            "type": "parenthesized_expression",
-            "named": true
-          },
-          {
-            "type": "string",
-            "named": true
-          },
-          {
-            "type": "table_constructor",
-            "named": true
-          },
-          {
-            "type": "type_cast",
-            "named": true
-          },
-          {
-            "type": "unary_op",
-            "named": true
-          },
-          {
-            "type": "varargs",
+            "type": "_expression",
             "named": true
           }
         ]
@@ -2128,59 +1300,7 @@
         "required": false,
         "types": [
           {
-            "type": "anon_function",
-            "named": true
-          },
-          {
-            "type": "bin_op",
-            "named": true
-          },
-          {
-            "type": "boolean",
-            "named": true
-          },
-          {
-            "type": "function_call",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "index",
-            "named": true
-          },
-          {
-            "type": "nil",
-            "named": true
-          },
-          {
-            "type": "number",
-            "named": true
-          },
-          {
-            "type": "parenthesized_expression",
-            "named": true
-          },
-          {
-            "type": "string",
-            "named": true
-          },
-          {
-            "type": "table_constructor",
-            "named": true
-          },
-          {
-            "type": "type_cast",
-            "named": true
-          },
-          {
-            "type": "unary_op",
-            "named": true
-          },
-          {
-            "type": "varargs",
+            "type": "_expression",
             "named": true
           }
         ]
@@ -2190,59 +1310,7 @@
         "required": true,
         "types": [
           {
-            "type": "anon_function",
-            "named": true
-          },
-          {
-            "type": "bin_op",
-            "named": true
-          },
-          {
-            "type": "boolean",
-            "named": true
-          },
-          {
-            "type": "function_call",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "index",
-            "named": true
-          },
-          {
-            "type": "nil",
-            "named": true
-          },
-          {
-            "type": "number",
-            "named": true
-          },
-          {
-            "type": "parenthesized_expression",
-            "named": true
-          },
-          {
-            "type": "string",
-            "named": true
-          },
-          {
-            "type": "table_constructor",
-            "named": true
-          },
-          {
-            "type": "type_cast",
-            "named": true
-          },
-          {
-            "type": "unary_op",
-            "named": true
-          },
-          {
-            "type": "varargs",
+            "type": "_expression",
             "named": true
           }
         ]
@@ -2268,59 +1336,22 @@
       "required": true,
       "types": [
         {
-          "type": "anon_function",
+          "type": "_expression",
           "named": true
-        },
+        }
+      ]
+    }
+  },
+  {
+    "type": "parenthesized_type",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
         {
-          "type": "bin_op",
-          "named": true
-        },
-        {
-          "type": "boolean",
-          "named": true
-        },
-        {
-          "type": "function_call",
-          "named": true
-        },
-        {
-          "type": "identifier",
-          "named": true
-        },
-        {
-          "type": "index",
-          "named": true
-        },
-        {
-          "type": "nil",
-          "named": true
-        },
-        {
-          "type": "number",
-          "named": true
-        },
-        {
-          "type": "parenthesized_expression",
-          "named": true
-        },
-        {
-          "type": "string",
-          "named": true
-        },
-        {
-          "type": "table_constructor",
-          "named": true
-        },
-        {
-          "type": "type_cast",
-          "named": true
-        },
-        {
-          "type": "unary_op",
-          "named": true
-        },
-        {
-          "type": "varargs",
+          "type": "_type",
           "named": true
         }
       ]
@@ -2336,83 +1367,11 @@
       "required": false,
       "types": [
         {
-          "type": "break",
-          "named": true
-        },
-        {
-          "type": "do_statement",
-          "named": true
-        },
-        {
-          "type": "enum_declaration",
-          "named": true
-        },
-        {
-          "type": "function_call",
-          "named": true
-        },
-        {
-          "type": "function_statement",
-          "named": true
-        },
-        {
-          "type": "generic_for_statement",
-          "named": true
-        },
-        {
-          "type": "goto",
-          "named": true
-        },
-        {
-          "type": "if_statement",
-          "named": true
-        },
-        {
-          "type": "interface_declaration",
-          "named": true
-        },
-        {
-          "type": "label",
-          "named": true
-        },
-        {
-          "type": "macroexp_statement",
-          "named": true
-        },
-        {
-          "type": "numeric_for_statement",
-          "named": true
-        },
-        {
-          "type": "record_declaration",
-          "named": true
-        },
-        {
-          "type": "repeat_statement",
-          "named": true
-        },
-        {
-          "type": "return_statement",
+          "type": "_statement",
           "named": true
         },
         {
           "type": "shebang_comment",
-          "named": true
-        },
-        {
-          "type": "type_declaration",
-          "named": true
-        },
-        {
-          "type": "var_assignment",
-          "named": true
-        },
-        {
-          "type": "var_declaration",
-          "named": true
-        },
-        {
-          "type": "while_statement",
           "named": true
         }
       ]
@@ -2428,6 +1387,10 @@
       "types": [
         {
           "type": "function_type",
+          "named": true
+        },
+        {
+          "type": "parenthesized_type",
           "named": true
         },
         {
@@ -2458,40 +1421,16 @@
         "required": false,
         "types": [
           {
-            "type": "(",
-            "named": false
-          },
-          {
-            "type": ")",
-            "named": false
-          },
-          {
             "type": ",",
             "named": false
           },
           {
-            "type": "function_type",
+            "type": "_type",
             "named": true
           },
           {
             "type": "is",
             "named": false
-          },
-          {
-            "type": "simple_type",
-            "named": true
-          },
-          {
-            "type": "table_type",
-            "named": true
-          },
-          {
-            "type": "type_index",
-            "named": true
-          },
-          {
-            "type": "type_union",
-            "named": true
           }
         ]
       },
@@ -2510,59 +1449,7 @@
         "required": false,
         "types": [
           {
-            "type": "anon_function",
-            "named": true
-          },
-          {
-            "type": "bin_op",
-            "named": true
-          },
-          {
-            "type": "boolean",
-            "named": true
-          },
-          {
-            "type": "function_call",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "index",
-            "named": true
-          },
-          {
-            "type": "nil",
-            "named": true
-          },
-          {
-            "type": "number",
-            "named": true
-          },
-          {
-            "type": "parenthesized_expression",
-            "named": true
-          },
-          {
-            "type": "string",
-            "named": true
-          },
-          {
-            "type": "table_constructor",
-            "named": true
-          },
-          {
-            "type": "type_cast",
-            "named": true
-          },
-          {
-            "type": "unary_op",
-            "named": true
-          },
-          {
-            "type": "varargs",
+            "type": "_expression",
             "named": true
           },
           {
@@ -2670,59 +1557,7 @@
         "required": true,
         "types": [
           {
-            "type": "anon_function",
-            "named": true
-          },
-          {
-            "type": "bin_op",
-            "named": true
-          },
-          {
-            "type": "boolean",
-            "named": true
-          },
-          {
-            "type": "function_call",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "index",
-            "named": true
-          },
-          {
-            "type": "nil",
-            "named": true
-          },
-          {
-            "type": "number",
-            "named": true
-          },
-          {
-            "type": "parenthesized_expression",
-            "named": true
-          },
-          {
-            "type": "string",
-            "named": true
-          },
-          {
-            "type": "table_constructor",
-            "named": true
-          },
-          {
-            "type": "type_cast",
-            "named": true
-          },
-          {
-            "type": "unary_op",
-            "named": true
-          },
-          {
-            "type": "varargs",
+            "type": "_expression",
             "named": true
           }
         ]
@@ -2733,79 +1568,7 @@
       "required": false,
       "types": [
         {
-          "type": "break",
-          "named": true
-        },
-        {
-          "type": "do_statement",
-          "named": true
-        },
-        {
-          "type": "enum_declaration",
-          "named": true
-        },
-        {
-          "type": "function_call",
-          "named": true
-        },
-        {
-          "type": "function_statement",
-          "named": true
-        },
-        {
-          "type": "generic_for_statement",
-          "named": true
-        },
-        {
-          "type": "goto",
-          "named": true
-        },
-        {
-          "type": "if_statement",
-          "named": true
-        },
-        {
-          "type": "interface_declaration",
-          "named": true
-        },
-        {
-          "type": "label",
-          "named": true
-        },
-        {
-          "type": "macroexp_statement",
-          "named": true
-        },
-        {
-          "type": "numeric_for_statement",
-          "named": true
-        },
-        {
-          "type": "record_declaration",
-          "named": true
-        },
-        {
-          "type": "repeat_statement",
-          "named": true
-        },
-        {
-          "type": "return_statement",
-          "named": true
-        },
-        {
-          "type": "type_declaration",
-          "named": true
-        },
-        {
-          "type": "var_assignment",
-          "named": true
-        },
-        {
-          "type": "var_declaration",
-          "named": true
-        },
-        {
-          "type": "while_statement",
+          "type": "_statement",
           "named": true
         }
       ]
@@ -2820,59 +1583,7 @@
       "required": false,
       "types": [
         {
-          "type": "anon_function",
-          "named": true
-        },
-        {
-          "type": "bin_op",
-          "named": true
-        },
-        {
-          "type": "boolean",
-          "named": true
-        },
-        {
-          "type": "function_call",
-          "named": true
-        },
-        {
-          "type": "identifier",
-          "named": true
-        },
-        {
-          "type": "index",
-          "named": true
-        },
-        {
-          "type": "nil",
-          "named": true
-        },
-        {
-          "type": "number",
-          "named": true
-        },
-        {
-          "type": "parenthesized_expression",
-          "named": true
-        },
-        {
-          "type": "string",
-          "named": true
-        },
-        {
-          "type": "table_constructor",
-          "named": true
-        },
-        {
-          "type": "type_cast",
-          "named": true
-        },
-        {
-          "type": "unary_op",
-          "named": true
-        },
-        {
-          "type": "varargs",
+          "type": "_expression",
           "named": true
         }
       ]
@@ -2884,26 +1595,10 @@
     "fields": {},
     "children": {
       "multiple": true,
-      "required": true,
+      "required": false,
       "types": [
         {
-          "type": "function_type",
-          "named": true
-        },
-        {
-          "type": "simple_type",
-          "named": true
-        },
-        {
-          "type": "table_type",
-          "named": true
-        },
-        {
-          "type": "type_index",
-          "named": true
-        },
-        {
-          "type": "type_union",
+          "type": "_type",
           "named": true
         },
         {
@@ -3026,59 +1721,7 @@
         "required": false,
         "types": [
           {
-            "type": "anon_function",
-            "named": true
-          },
-          {
-            "type": "bin_op",
-            "named": true
-          },
-          {
-            "type": "boolean",
-            "named": true
-          },
-          {
-            "type": "function_call",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "index",
-            "named": true
-          },
-          {
-            "type": "nil",
-            "named": true
-          },
-          {
-            "type": "number",
-            "named": true
-          },
-          {
-            "type": "parenthesized_expression",
-            "named": true
-          },
-          {
-            "type": "string",
-            "named": true
-          },
-          {
-            "type": "table_constructor",
-            "named": true
-          },
-          {
-            "type": "type_cast",
-            "named": true
-          },
-          {
-            "type": "unary_op",
-            "named": true
-          },
-          {
-            "type": "varargs",
+            "type": "_expression",
             "named": true
           }
         ]
@@ -3098,35 +1741,11 @@
         "required": false,
         "types": [
           {
-            "type": "(",
-            "named": false
-          },
-          {
-            "type": ")",
-            "named": false
-          },
-          {
             "type": ":",
             "named": false
           },
           {
-            "type": "function_type",
-            "named": true
-          },
-          {
-            "type": "simple_type",
-            "named": true
-          },
-          {
-            "type": "table_type",
-            "named": true
-          },
-          {
-            "type": "type_index",
-            "named": true
-          },
-          {
-            "type": "type_union",
+            "type": "_type",
             "named": true
           }
         ]
@@ -3136,59 +1755,7 @@
         "required": true,
         "types": [
           {
-            "type": "anon_function",
-            "named": true
-          },
-          {
-            "type": "bin_op",
-            "named": true
-          },
-          {
-            "type": "boolean",
-            "named": true
-          },
-          {
-            "type": "function_call",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "index",
-            "named": true
-          },
-          {
-            "type": "nil",
-            "named": true
-          },
-          {
-            "type": "number",
-            "named": true
-          },
-          {
-            "type": "parenthesized_expression",
-            "named": true
-          },
-          {
-            "type": "string",
-            "named": true
-          },
-          {
-            "type": "table_constructor",
-            "named": true
-          },
-          {
-            "type": "type_cast",
-            "named": true
-          },
-          {
-            "type": "unary_op",
-            "named": true
-          },
-          {
-            "type": "varargs",
+            "type": "_expression",
             "named": true
           }
         ]
@@ -3236,35 +1803,11 @@
     "named": true,
     "fields": {
       "key_type": {
-        "multiple": true,
+        "multiple": false,
         "required": false,
         "types": [
           {
-            "type": "(",
-            "named": false
-          },
-          {
-            "type": ")",
-            "named": false
-          },
-          {
-            "type": "function_type",
-            "named": true
-          },
-          {
-            "type": "simple_type",
-            "named": true
-          },
-          {
-            "type": "table_type",
-            "named": true
-          },
-          {
-            "type": "type_index",
-            "named": true
-          },
-          {
-            "type": "type_union",
+            "type": "_type",
             "named": true
           }
         ]
@@ -3274,65 +1817,17 @@
         "required": false,
         "types": [
           {
-            "type": "(",
-            "named": false
-          },
-          {
-            "type": ")",
-            "named": false
-          },
-          {
-            "type": "function_type",
-            "named": true
-          },
-          {
-            "type": "simple_type",
-            "named": true
-          },
-          {
-            "type": "table_type",
-            "named": true
-          },
-          {
-            "type": "type_index",
-            "named": true
-          },
-          {
-            "type": "type_union",
+            "type": "_type",
             "named": true
           }
         ]
       },
       "value_type": {
-        "multiple": true,
+        "multiple": false,
         "required": false,
         "types": [
           {
-            "type": "(",
-            "named": false
-          },
-          {
-            "type": ")",
-            "named": false
-          },
-          {
-            "type": "function_type",
-            "named": true
-          },
-          {
-            "type": "simple_type",
-            "named": true
-          },
-          {
-            "type": "table_type",
-            "named": true
-          },
-          {
-            "type": "type_index",
-            "named": true
-          },
-          {
-            "type": "type_union",
+            "type": "_type",
             "named": true
           }
         ]
@@ -3348,23 +1843,7 @@
       "required": true,
       "types": [
         {
-          "type": "function_type",
-          "named": true
-        },
-        {
-          "type": "simple_type",
-          "named": true
-        },
-        {
-          "type": "table_type",
-          "named": true
-        },
-        {
-          "type": "type_index",
-          "named": true
-        },
-        {
-          "type": "type_union",
+          "type": "_type",
           "named": true
         }
       ]
@@ -3379,83 +1858,15 @@
       "required": true,
       "types": [
         {
-          "type": "anon_function",
+          "type": "_expression",
           "named": true
         },
         {
-          "type": "bin_op",
-          "named": true
-        },
-        {
-          "type": "boolean",
-          "named": true
-        },
-        {
-          "type": "function_call",
-          "named": true
-        },
-        {
-          "type": "function_type",
-          "named": true
-        },
-        {
-          "type": "identifier",
-          "named": true
-        },
-        {
-          "type": "index",
-          "named": true
-        },
-        {
-          "type": "nil",
-          "named": true
-        },
-        {
-          "type": "number",
-          "named": true
-        },
-        {
-          "type": "parenthesized_expression",
-          "named": true
-        },
-        {
-          "type": "simple_type",
-          "named": true
-        },
-        {
-          "type": "string",
-          "named": true
-        },
-        {
-          "type": "table_constructor",
-          "named": true
-        },
-        {
-          "type": "table_type",
-          "named": true
-        },
-        {
-          "type": "type_cast",
-          "named": true
-        },
-        {
-          "type": "type_index",
+          "type": "_type",
           "named": true
         },
         {
           "type": "type_tuple",
-          "named": true
-        },
-        {
-          "type": "type_union",
-          "named": true
-        },
-        {
-          "type": "unary_op",
-          "named": true
-        },
-        {
-          "type": "varargs",
           "named": true
         }
       ]
@@ -3500,16 +1911,16 @@
         ]
       },
       "value": {
-        "multiple": true,
+        "multiple": false,
         "required": false,
         "types": [
           {
-            "type": "(",
-            "named": false
+            "type": "_type",
+            "named": true
           },
           {
-            "type": ")",
-            "named": false
+            "type": "anon_enum",
+            "named": true
           },
           {
             "type": "anon_interface",
@@ -3520,31 +1931,7 @@
             "named": true
           },
           {
-            "type": "enum",
-            "named": false
-          },
-          {
-            "type": "enum_body",
-            "named": true
-          },
-          {
-            "type": "function_type",
-            "named": true
-          },
-          {
-            "type": "simple_type",
-            "named": true
-          },
-          {
-            "type": "table_type",
-            "named": true
-          },
-          {
-            "type": "type_index",
-            "named": true
-          },
-          {
-            "type": "type_union",
+            "type": "type_require",
             "named": true
           }
         ]
@@ -3593,6 +1980,42 @@
     }
   },
   {
+    "type": "type_require",
+    "named": true,
+    "fields": {
+      "arguments": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "arguments",
+            "named": true
+          }
+        ]
+      },
+      "function": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "key": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
     "type": "type_tuple",
     "named": true,
     "fields": {},
@@ -3601,23 +2024,7 @@
       "required": true,
       "types": [
         {
-          "type": "function_type",
-          "named": true
-        },
-        {
-          "type": "simple_type",
-          "named": true
-        },
-        {
-          "type": "table_type",
-          "named": true
-        },
-        {
-          "type": "type_index",
-          "named": true
-        },
-        {
-          "type": "type_union",
+          "type": "_type",
           "named": true
         }
       ]
@@ -3632,23 +2039,7 @@
       "required": true,
       "types": [
         {
-          "type": "function_type",
-          "named": true
-        },
-        {
-          "type": "simple_type",
-          "named": true
-        },
-        {
-          "type": "table_type",
-          "named": true
-        },
-        {
-          "type": "type_index",
-          "named": true
-        },
-        {
-          "type": "type_union",
+          "type": "_type",
           "named": true
         }
       ]
@@ -3659,35 +2050,11 @@
     "named": true,
     "fields": {
       "constraint": {
-        "multiple": true,
+        "multiple": false,
         "required": false,
         "types": [
           {
-            "type": "(",
-            "named": false
-          },
-          {
-            "type": ")",
-            "named": false
-          },
-          {
-            "type": "function_type",
-            "named": true
-          },
-          {
-            "type": "simple_type",
-            "named": true
-          },
-          {
-            "type": "table_type",
-            "named": true
-          },
-          {
-            "type": "type_index",
-            "named": true
-          },
-          {
-            "type": "type_union",
+            "type": "_type",
             "named": true
           }
         ]
@@ -3713,23 +2080,7 @@
       "required": true,
       "types": [
         {
-          "type": "function_type",
-          "named": true
-        },
-        {
-          "type": "simple_type",
-          "named": true
-        },
-        {
-          "type": "table_type",
-          "named": true
-        },
-        {
-          "type": "type_index",
-          "named": true
-        },
-        {
-          "type": "type_union",
+          "type": "_type",
           "named": true
         },
         {
@@ -3764,16 +2115,16 @@
         ]
       },
       "value": {
-        "multiple": true,
+        "multiple": false,
         "required": true,
         "types": [
           {
-            "type": "(",
-            "named": false
+            "type": "_type",
+            "named": true
           },
           {
-            "type": ")",
-            "named": false
+            "type": "anon_enum",
+            "named": true
           },
           {
             "type": "anon_interface",
@@ -3784,31 +2135,7 @@
             "named": true
           },
           {
-            "type": "enum",
-            "named": false
-          },
-          {
-            "type": "enum_body",
-            "named": true
-          },
-          {
-            "type": "function_type",
-            "named": true
-          },
-          {
-            "type": "simple_type",
-            "named": true
-          },
-          {
-            "type": "table_type",
-            "named": true
-          },
-          {
-            "type": "type_index",
-            "named": true
-          },
-          {
-            "type": "type_union",
+            "type": "type_require",
             "named": true
           }
         ]
@@ -3834,59 +2161,7 @@
         "required": true,
         "types": [
           {
-            "type": "anon_function",
-            "named": true
-          },
-          {
-            "type": "bin_op",
-            "named": true
-          },
-          {
-            "type": "boolean",
-            "named": true
-          },
-          {
-            "type": "function_call",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "index",
-            "named": true
-          },
-          {
-            "type": "nil",
-            "named": true
-          },
-          {
-            "type": "number",
-            "named": true
-          },
-          {
-            "type": "parenthesized_expression",
-            "named": true
-          },
-          {
-            "type": "string",
-            "named": true
-          },
-          {
-            "type": "table_constructor",
-            "named": true
-          },
-          {
-            "type": "type_cast",
-            "named": true
-          },
-          {
-            "type": "unary_op",
-            "named": true
-          },
-          {
-            "type": "varargs",
+            "type": "_expression",
             "named": true
           }
         ]
@@ -4029,35 +2304,11 @@
     "named": true,
     "fields": {
       "type": {
-        "multiple": true,
+        "multiple": false,
         "required": false,
         "types": [
           {
-            "type": "(",
-            "named": false
-          },
-          {
-            "type": ")",
-            "named": false
-          },
-          {
-            "type": "function_type",
-            "named": true
-          },
-          {
-            "type": "simple_type",
-            "named": true
-          },
-          {
-            "type": "table_type",
-            "named": true
-          },
-          {
-            "type": "type_index",
-            "named": true
-          },
-          {
-            "type": "type_union",
+            "type": "_type",
             "named": true
           }
         ]
@@ -4073,23 +2324,7 @@
       "required": true,
       "types": [
         {
-          "type": "function_type",
-          "named": true
-        },
-        {
-          "type": "simple_type",
-          "named": true
-        },
-        {
-          "type": "table_type",
-          "named": true
-        },
-        {
-          "type": "type_index",
-          "named": true
-        },
-        {
-          "type": "type_union",
+          "type": "_type",
           "named": true
         }
       ]
@@ -4104,79 +2339,7 @@
       "required": false,
       "types": [
         {
-          "type": "break",
-          "named": true
-        },
-        {
-          "type": "do_statement",
-          "named": true
-        },
-        {
-          "type": "enum_declaration",
-          "named": true
-        },
-        {
-          "type": "function_call",
-          "named": true
-        },
-        {
-          "type": "function_statement",
-          "named": true
-        },
-        {
-          "type": "generic_for_statement",
-          "named": true
-        },
-        {
-          "type": "goto",
-          "named": true
-        },
-        {
-          "type": "if_statement",
-          "named": true
-        },
-        {
-          "type": "interface_declaration",
-          "named": true
-        },
-        {
-          "type": "label",
-          "named": true
-        },
-        {
-          "type": "macroexp_statement",
-          "named": true
-        },
-        {
-          "type": "numeric_for_statement",
-          "named": true
-        },
-        {
-          "type": "record_declaration",
-          "named": true
-        },
-        {
-          "type": "repeat_statement",
-          "named": true
-        },
-        {
-          "type": "return_statement",
-          "named": true
-        },
-        {
-          "type": "type_declaration",
-          "named": true
-        },
-        {
-          "type": "var_assignment",
-          "named": true
-        },
-        {
-          "type": "var_declaration",
-          "named": true
-        },
-        {
-          "type": "while_statement",
+          "type": "_statement",
           "named": true
         }
       ]
@@ -4191,59 +2354,7 @@
         "required": true,
         "types": [
           {
-            "type": "anon_function",
-            "named": true
-          },
-          {
-            "type": "bin_op",
-            "named": true
-          },
-          {
-            "type": "boolean",
-            "named": true
-          },
-          {
-            "type": "function_call",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "index",
-            "named": true
-          },
-          {
-            "type": "nil",
-            "named": true
-          },
-          {
-            "type": "number",
-            "named": true
-          },
-          {
-            "type": "parenthesized_expression",
-            "named": true
-          },
-          {
-            "type": "string",
-            "named": true
-          },
-          {
-            "type": "table_constructor",
-            "named": true
-          },
-          {
-            "type": "type_cast",
-            "named": true
-          },
-          {
-            "type": "unary_op",
-            "named": true
-          },
-          {
-            "type": "varargs",
+            "type": "_expression",
             "named": true
           }
         ]

@@ -45,6 +45,9 @@ module.exports = grammar({
     $._short_string_start,
     $._short_string_char,
     $._short_string_end,
+
+    $._call_paren,
+    $._virtual_semicolon,
   ],
 
   inline: $ => [
@@ -59,9 +62,16 @@ module.exports = grammar({
     // ex: { foo: bar = nil } vs { foo:bar() }
     [$._var, $.table_entry],
     [$.return_type],
+    [$.return_type, $.parenthesized_type],
   ],
 
   word: $ => $.identifier,
+
+  supertypes: $ => [
+    $._statement,
+    $._expression,
+    $._type,
+  ],
 
   rules: {
     program: $ => seq(
@@ -69,7 +79,7 @@ module.exports = grammar({
       repeat($._statement),
     ),
 
-    _statement: $ => prec(1, seq(choice(
+    _statement: $ => prec(1, choice(
       $.var_declaration,
       $.var_assignment,
       $.type_declaration,
@@ -86,16 +96,18 @@ module.exports = grammar({
       $.function_statement,
       $.macroexp_statement,
       $.if_statement,
-      seq('::', alias($.identifier, $.label), '::'),
+      $.label_statement,
       $.goto,
-    ), optional(';'))),
+      $.empty_statement,
+    )),
+
+    label_statement: $ => seq('::', field('name', alias($.identifier, $.label)), '::'),
+
+    empty_statement: $ => choice(';', $._virtual_semicolon),
 
     return_statement: $ => prec.right(1, seq(
       'return',
-      optional(choice(
-        list($._expression),
-        seq('(', list($._expression), ')'),
-      )),
+      optional(list($._expression)),
     )),
 
     break: $ => 'break',
@@ -118,7 +130,7 @@ module.exports = grammar({
     ),
 
     generic_for_statement: $ => seq(
-      'for', field('variable', list($.identifier)), 'in', field('iterator', list($._expression)), field('body', alias($.do_statement, $.for_body)),
+      'for', list(field('variable', $.identifier)), 'in', list(field('iterator', $._expression)), field('body', alias($.do_statement, $.for_body)),
     ),
 
     _for_statement: $ => choice(
@@ -216,10 +228,15 @@ module.exports = grammar({
     type_tuple: $ => prec(10, seq('(', list($._type), ')')),
     type_union: $ => prec.left(prec_type_op.union, seq($._type, '|', $._type)),
 
-    var_declarator: $ => seq(
-      field('name', $.identifier),
-      optional(seq('<', field('attribute', alias($.identifier, $.attribute)), '>')),
+    var_declarator: $ => choice(
+      seq(field('name', $.identifier), optional($._attribute)),
+      prec(-1, seq(
+        field('name', alias(choice('type', 'record', 'interface', 'enum', 'macroexp'), $.identifier)),
+        optional($._attribute),
+      )),
     ),
+
+    _attribute: $ => seq('<', field('attribute', alias($.identifier, $.attribute)), '>'),
 
     var_declarators: $ => list(alias($.var_declarator, $.var)),
 
@@ -238,9 +255,15 @@ module.exports = grammar({
       field('typeargs', optional($.typeargs)),
       '=',
       field('value', choice(
-        $._type, $._newtype,
+        $._type, $._newtype, $.type_require,
       )),
     )),
+
+    type_require: $ => seq(
+      field('function', alias('require', $.identifier)),
+      field('arguments', $.arguments),
+      repeat(seq('.', field('key', $.identifier))),
+    ),
 
     _global_existential_type: $ => seq(
       field('scope', 'global'),
@@ -250,7 +273,7 @@ module.exports = grammar({
       optional(seq(
         '=',
         field('value', choice(
-          $._type, $._newtype,
+          $._type, $._newtype, $.type_require,
         )),
       ))
     ),
@@ -279,7 +302,7 @@ module.exports = grammar({
     )),
     method_index: $ => seq($._prefix_expression, ':', field('key', $.identifier)),
     arguments: $ => choice(
-      seq('(', optional(list($._expression)), ')'),
+      seq(alias($._call_paren, '('), optional(list($._expression)), ')'),
       $.string,
       $.table_constructor,
     ),
@@ -294,7 +317,7 @@ module.exports = grammar({
     table_entry: $ => choice(
       seq('[', field('expr_key', $._expression), ']', '=', field('value', $._expression)),
       prec(1, seq(
-        field('key', $.identifier),
+        field('key', choice($.identifier, alias('global', $.identifier))),
         field('type', optional(seq(':', $._type))),
         '=',
         field('value', $._expression),
@@ -304,7 +327,7 @@ module.exports = grammar({
 
     table_constructor: $ => seq(
       '{',
-      optional(list($.table_entry, choice(',', ';'))),
+      optional(list($.table_entry, choice(',', ';', $._virtual_semicolon))),
       optional(choice(',', ';')),
       '}',
     ),
@@ -358,6 +381,7 @@ module.exports = grammar({
     variadic_type: $ => prec(prec_type_op.index - 1, seq($._type, '...')),
     _type_list_maybe_vararg: $ => seq(list($._type), optional(seq(',', $.variadic_type))),
     return_type: $ => choice(
+      seq('(', ')'),
       $.variadic_type,
       prec.dynamic(1, $._type_list_maybe_vararg),
       prec.dynamic(10, seq('(', $._type_list_maybe_vararg, ')')),
@@ -402,9 +426,10 @@ module.exports = grammar({
         seq(
           $._parnamelist,
           ',',
-          alias($._annotated_var_arg, $.varargs),
+          choice(alias($._annotated_var_arg, $.varargs), $.varargs),
         ),
         alias($._annotated_var_arg, $.varargs),
+        $.varargs,
       )),
       ')',
     ),
@@ -420,17 +445,26 @@ module.exports = grammar({
       'end',
     ),
 
+    _macroexp_value: $ => seq('=', field('macroexp', alias($._anon_macroexp, $.macroexp))),
+
+    _anon_macroexp: $ => seq(
+      'macroexp',
+      field('signature', alias($.function_signature, $.macroexp_signature)),
+      field('body', $.macroexp_body),
+    ),
+
     record_field: $ => choice(
       seq(
         field('key', $.identifier),
         ':', field('type', $._type),
+        optional($._macroexp_value),
       ),
       seq(
         '[', field('key', $.string), ']',
         ':', field('type', $._type),
       ),
       // TODO: there has to be a way around doing this, but I can't figure it out
-      ...['type', 'record', 'interface', 'enum', 'userdata', 'metamethod'].map((reserved_id) => seq(
+      ...['type', 'record', 'interface', 'enum', 'userdata', 'metamethod', 'macroexp'].map((reserved_id) => seq(
         field('key', alias(reserved_id, $.identifier)),
         ':', field('type', $._type),
       )),
@@ -448,14 +482,13 @@ module.exports = grammar({
 
     metamethod_annotation: $ => seq(
       'metamethod', field('name', $.identifier), ':', field('type', $._type),
+      optional($._macroexp_value),
     ),
 
     record_body: $ => seq(
-      optional(seq(
-        field('is_types', seq('is', list($._type))),
-        optional(field('where', seq('where', $._expression))),
-      )),
       optional(seq('{', alias($._type, $.record_array_type), '}')),
+      optional(field('is_types', seq('is', list($._type)))),
+      optional(field('where', seq('where', $._expression))),
       repeat(choice(
         $._record_entry,
         alias('userdata', $.userdata),
@@ -516,13 +549,13 @@ module.exports = grammar({
       field('record_body', $.record_body),
     ),
 
-    _anon_enum: $ => seq(
+    anon_enum: $ => seq(
       'enum',
       $.enum_body,
     ),
 
     _newtype: $ => choice(
-      $._anon_enum,
+      $.anon_enum,
       $.anon_record,
       $.anon_interface,
     ),
@@ -538,8 +571,10 @@ module.exports = grammar({
       $.table_type,
       $.function_type,
       $.type_union,
-      seq('(', $._type, ')'),
+      $.parenthesized_type,
     )),
+
+    parenthesized_type: $ => seq('(', $._type, ')'),
 
     typearg_params: $ => prec.right(1000, seq(
       '<', list($._type), '>',
@@ -577,9 +612,10 @@ module.exports = grammar({
       optional(choice(
         seq(
           $._partypelist,
-          optional(seq(',', alias($._annotated_var_arg, $.varargs))),
+          optional(seq(',', choice(alias($._annotated_var_arg, $.varargs), $.variadic_type))),
         ),
         alias($._annotated_var_arg, $.varargs),
+        $.variadic_type,
       )),
       ')',
     ),
@@ -601,13 +637,14 @@ module.exports = grammar({
     index: $ => prec(1, seq(
       field('indexed_object', $._prefix_expression),
       choice(
-        field('key', seq('.', $.identifier)),
-        field('expr_key', seq('[', $._expression, ']')),
+        seq('.', field('key', $.identifier)),
+        seq('[', field('expr_key', $._expression), ']'),
       ),
     )),
 
     _var: $ => prec(1, choice(
       $.identifier,
+      alias('global', $.identifier),
       $.index,
     )),
 
@@ -668,9 +705,11 @@ module.exports = grammar({
     escape_sequence: $ => token.immediate(prec(3, seq(
       '\\',
       choice(
-        /[abfnrtvz"'\\]/,
+        /[abfnrtv"'\\]/,
+        /z[ \t\n\v\f\r]*/,
+        /\r\n|\n\r|\n|\r/,
         seq('x', /[0-9a-fA-F]{2}/),
-        seq('d', /[0-7]{3}/),
+        /[0-9]{1,3}/,
         seq('u{', /[0-9a-fA-F]{1,8}/, '}'),
       ),
     ))),

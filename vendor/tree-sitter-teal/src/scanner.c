@@ -25,6 +25,9 @@ enum TokenType {
     SHORT_STRING_START,
     SHORT_STRING_CHAR,
     SHORT_STRING_END,
+
+    CALL_PAREN,
+    VIRTUAL_SEMICOLON,
 };
 
 #define EXPECT(char) do { if (lexer->lookahead != char) { return false; } consume(lexer); } while (0)
@@ -46,7 +49,10 @@ static void consume_rest_of_line(TSLexer *lexer) {
     }
 }
 
-static bool scan_comment(TSLexer *lexer) {
+static inline bool is_newline(int32_t chr) { return chr == '\n' || chr == '\r'; }
+
+// `newline` is set if the comment spans several lines.
+static bool scan_comment(TSLexer *lexer, bool *newline) {
     EXPECT('-'); EXPECT('-');
     lexer->result_symbol = COMMENT;
 
@@ -64,8 +70,10 @@ static bool scan_comment(TSLexer *lexer) {
     }
 
     while (!lexer->eof(lexer)) {
-        while (!lexer->eof(lexer) && lexer->lookahead != ']')
+        while (!lexer->eof(lexer) && lexer->lookahead != ']') {
+            *newline = *newline || is_newline(lexer->lookahead);
             consume(lexer);
+        }
 
         EXPECT(']');
         uint32_t test_eq = consume_eqs(lexer);
@@ -152,15 +160,19 @@ static bool scan_long_string_start(State *state, TSLexer *lexer) {
 
 static bool scan_long_string_end(State *state, TSLexer *lexer) {
     EXPECT(']');
+    lexer->mark_end(lexer);
 
     uint32_t eqs = consume_eqs(lexer);
     if (state->opening_eqs == eqs && lexer->lookahead == ']') {
         consume(lexer);
+        lexer->mark_end(lexer);
         lexer->result_symbol = LONG_STRING_END;
         reset_state(state);
         return true;
     }
-    return false;
+    // Not the closing bracket: the `]` alone is part of the string.
+    lexer->result_symbol = LONG_STRING_CHAR;
+    return true;
 }
 
 static bool scan_long_string_char(TSLexer *lexer) {
@@ -193,8 +205,25 @@ bool tree_sitter_teal_external_scanner_scan(void *payload, TSLexer *lexer, bool 
         return scan_long_string_end(state, lexer) || scan_long_string_char(lexer);
     }
 
-    while (is_ascii_whitespace(lexer->lookahead))
+    bool newline = false;
+    while (is_ascii_whitespace(lexer->lookahead)) {
+        newline = newline || is_newline(lexer->lookahead);
         skip(lexer);
+    }
+
+    if (lexer->lookahead == '(') {
+        if (valid_symbols[CALL_PAREN] && !newline) {
+            consume(lexer);
+            lexer->result_symbol = CALL_PAREN;
+            return true;
+        }
+        if (valid_symbols[VIRTUAL_SEMICOLON] && newline) {
+            lexer->mark_end(lexer);
+            lexer->result_symbol = VIRTUAL_SEMICOLON;
+            return true;
+        }
+        return false;
+    }
 
     if (valid_symbols[SHORT_STRING_START] && scan_short_string_start(state, lexer))
         return true;
@@ -202,6 +231,30 @@ bool tree_sitter_teal_external_scanner_scan(void *payload, TSLexer *lexer, bool 
     if (valid_symbols[LONG_STRING_START] && scan_long_string_start(state, lexer))
         return true;
 
-    return valid_symbols[COMMENT] && scan_comment(lexer);
+    if (!valid_symbols[COMMENT] || !scan_comment(lexer, &newline))
+        return false;
+    if (!valid_symbols[VIRTUAL_SEMICOLON])
+        return true;
+
+    // Like tl, which inserts a `;` before a `(` that is on a later line than the
+    // previous token, look past further comments: if a `(` follows on a new line,
+    // the comments become part of a virtual `;` instead.
+    lexer->mark_end(lexer);
+    for (;;) {
+        while (is_ascii_whitespace(lexer->lookahead)) {
+            newline = newline || is_newline(lexer->lookahead);
+            consume(lexer);
+        }
+        if (lexer->lookahead != '-' || !scan_comment(lexer, &newline)) {
+            break;
+        }
+    }
+    if (newline && lexer->lookahead == '(') {
+        lexer->mark_end(lexer);
+        lexer->result_symbol = VIRTUAL_SEMICOLON;
+    } else {
+        lexer->result_symbol = COMMENT;
+    }
+    return true;
 }
 
