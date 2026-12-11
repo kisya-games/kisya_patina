@@ -20,6 +20,9 @@ It comes in two parts:
 - `kisya_patina`: the library, with a Rust API over what the `tl` Lua module does;
 - `kisya_patina_cli`: the `patina` binary, a drop-in replacement for the `tl` command line.
 
+> [!CAUTION]
+> This package is in early development.
+
 ## Usage
 
 As a library:
