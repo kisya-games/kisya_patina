@@ -51,13 +51,19 @@ pub use error::Error;
 pub use generate::Target;
 use tree_sitter_language::LanguageFn;
 
-/// Version of `tl` whose output this crate reproduces, which is also the
-/// version of this crate.
+/// Version of `tl` whose output this crate reproduces: the version of this
+/// crate without its pre-release suffix, if any.
 ///
 /// ```
 /// println!("compiles Teal like tl {}", kisya_patina::TEAL_VERSION);
 /// ```
-pub const TEAL_VERSION: &str = env!("CARGO_PKG_VERSION");
+pub const TEAL_VERSION: &str = concat!(
+    env!("CARGO_PKG_VERSION_MAJOR"),
+    ".",
+    env!("CARGO_PKG_VERSION_MINOR"),
+    ".",
+    env!("CARGO_PKG_VERSION_PATCH"),
+);
 
 unsafe extern "C" {
     fn tree_sitter_teal() -> *const ();

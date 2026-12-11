@@ -15,7 +15,7 @@ exclude              = [".github/", "assets/", "tests/"]
 members = ["crates/*"]
 
 [workspace.package]
-version    = "0.24.7"
+version    = "0.24.7-dev"
 authors    = ["Kisya Games"]
 edition    = "2024"
 license    = "MIT OR Apache-2.0"
@@ -24,7 +24,7 @@ keywords   = ["compiler", "lua", "teal", "transpiler", "tree-sitter"]
 categories = ["compilers", "parser-implementations"]
 
 [workspace.dependencies]
-kisya_patina = { path = ".", version = "0.24.7" }
+kisya_patina = { path = ".", version = "0.24.7-dev" }
 thiserror = { version = "2.0.21", default-features = false }
 mlua = { version = "0.12.3", default-features = false, features = [
   "lua54",

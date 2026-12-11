@@ -44,7 +44,7 @@ patina gen --gen-compat off script.tl
 ## Versions
 
 The version of kisya_patina is the version of `tl` it reproduces: kisya_patina 0.24.7 generates
-exactly what `tl` 0.24.7 does.
+exactly what `tl` 0.24.7 does. Until it is released, the version carries a `-dev` suffix.
 
 ## Feature parity
 

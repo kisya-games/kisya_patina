@@ -1,5 +1,5 @@
 # Pins live in Cargo.toml: the tl version is the crate version, hashes are under [workspace.metadata.*].
-teal_version := `taplo get -f Cargo.toml workspace.package.version`
+teal_version := replace_regex(`taplo get -f Cargo.toml workspace.package.version`, "-.*", "")
 teal_sha256 := `taplo get -f Cargo.toml workspace.metadata.teal.sha256`
 grammar_rev := `taplo get -f Cargo.toml workspace.metadata.tree-sitter-teal.rev`
 grammar_sha256 := `taplo get -f Cargo.toml workspace.metadata.tree-sitter-teal.sha256`
