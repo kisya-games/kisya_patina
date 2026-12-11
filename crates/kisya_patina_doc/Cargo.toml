@@ -1,0 +1,21 @@
+[package]
+name                 = "kisya_patina_doc"
+description          = "HTML documentation of Teal modules, like rustdoc, powered by kisya_patina"
+readme               = "../../README.md"
+version.workspace    = true
+authors.workspace    = true
+edition.workspace    = true
+license.workspace    = true
+repository.workspace = true
+keywords.workspace   = true
+categories.workspace = true
+
+[dependencies]
+askama = { version = "0.16.1", default-features = false, features = [
+  "derive",
+  "std",
+] }
+kisya_patina = { workspace = true }
+pulldown-cmark = { version = "0.13.6", default-features = false, features = [
+  "html",
+] }

@@ -51,7 +51,8 @@ mod stack;
 mod types;
 
 pub use check::{
-    CheckOptions, CheckReport, Diagnostic, GenCompat, Module, ModuleResolver, SearchPath, Session,
+    CheckOptions, CheckReport, Diagnostic, Field, FieldKind, GenCompat, Item, ItemId, ItemKind,
+    Module, ModuleResolver, Outline, OutlineModule, Piece, Record, SearchPath, Session, Signature,
     check, check_with, compile_checked,
 };
 pub use error::Error;

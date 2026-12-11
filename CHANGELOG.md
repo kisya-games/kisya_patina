@@ -24,4 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `patina`, a replacement for the `tl` command line with the same commands, options, output and
   `tlconfig.lua` handling. `gen`, `check` and `warnings` work, the other commands report that
   they are not implemented yet.
+- `patina doc` and `kisya_patina_doc`: HTML documentation of Teal modules from `---` doc comments
+  in Markdown, with the checked types, links across modules, "Used by" lists and source pages.
+  `Session::outline` gives what the checked files export, for other documentation tools.
 - The crate version is the version of tl it reproduces.

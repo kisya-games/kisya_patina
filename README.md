@@ -19,6 +19,7 @@ It comes in two parts:
 
 - `kisya_patina`: the library, with a Rust API over what the `tl` Lua module does;
 - `kisya_patina_cli`: the `patina` binary, a drop-in replacement for the `tl` command line.
+- `kisya_patina_doc`: HTML documentation of Teal modules, like rustdoc, behind `patina doc`.
 
 > [!CAUTION]
 > This package is in early development.
@@ -78,6 +79,37 @@ Compared to `tl` of the same version: ✅ done, 🟡 partial, ⏳ not yet.
 | ⏳ | `.lua` inputs | | lax mode |
 | ⏳ | `tl types` | `patina types` | type reports |
 | ⏳ | `tl run` | `patina run` | |
+
+`patina doc` has no `tl` counterpart, see [Documentation](#documentation).
+
+## Documentation
+
+`patina doc` type checks its files like `patina check` and writes HTML documentation into `doc/`
+(`-o` to change), like `cargo doc`. It documents what each module returns and declares globally,
+with the types the checker resolved, links between modules, and "Used by" lists:
+
+```sh
+patina doc --title mygame --project-version 1.0.0 --index-page README.md src/*.tl types/*.d.tl
+```
+
+Doc comments are `---` lines above a declaration, or after it on the same line, in Markdown.
+``[`Name`]`` links to a type or field. A `---` block starting the file documents the module.
+`--no-deps` leaves out the modules the files require, `--no-sources` the source pages.
+
+```teal
+--- Sprites and drawing.
+local record gfx
+   --- Image drawn at a position, see [`gfx.draw`].
+   record Sprite
+      x: number --- left edge, in pixels
+   end
+end
+
+--- Draws `s` on the screen.
+function gfx.draw(s: gfx.Sprite) end
+
+return gfx
+```
 
 ## Development
 

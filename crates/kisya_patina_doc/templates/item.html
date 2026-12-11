@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block content %}
+<div class="title">
+  <h1><span class="what">{{ what }}</span>
+    <span class="path">{% for c in path %}<a href="{{ layout.root }}{{ c.href }}">{{ c.name }}</a>.{% endfor %}<span class="{{ kind }}">{{ name }}</span></span>
+  </h1>
+  {%- if let Some(href) = src_href %}
+  <span class="src"><a href="{{ layout.root }}{{ href }}">{{ src_file }}</a></span>
+  {%- endif %}
+</div>
+
+<pre class="decl">{{ decl|safe }}</pre>
+
+{% if !doc.is_empty() %}<div class="docblock">{{ doc|safe }}</div>{% endif %}
+
+{% call m::groups(groups, layout.root) %}{% endcall %}
+{% call m::sections(sections) %}{% endcall %}
+
+<h2 id="used-by">Used by<span class="n">{{ used_by.len() }}</span></h2>
+{%- if used_by.is_empty() %}
+<p class="meta">Nothing in this project refers to {{ name }}.</p>
+{%- else %}
+<div class="items">
+  {%- for u in used_by %}
+  <div class="item"><a class="{{ u.kind }}" href="{{ layout.root }}{{ u.href }}">{{ u.name }}</a><div class="summary">{{ u.summary|safe }}</div></div>
+  {%- endfor %}
+</div>
+{%- endif %}
+{% endblock %}

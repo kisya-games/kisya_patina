@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block content %}
+<div class="title">
+  <h1><span class="what">Module</span> <span class="path">{{ name }}</span></h1>
+  {%- if let Some(href) = src_href %}
+  <span class="src"><a href="{{ layout.root }}{{ href }}">{{ src_file }}</a></span>
+  {%- endif %}
+</div>
+
+<p class="meta">
+  Depends on {% if deps.is_empty() %}nothing{% else %}{% for d in deps %}{% if !loop.first %}, {% endif %}<a href="{{ layout.root }}{{ d.href }}">{{ d.name }}</a>{% endfor %}{% endif %}
+  &middot; Used by {% if used_by.is_empty() %}nothing{% else %}{% for d in used_by %}{% if !loop.first %}, {% endif %}<a href="{{ layout.root }}{{ d.href }}">{{ d.name }}</a>{% endfor %}{% endif %}
+</p>
+
+{%- if let Some(decl) = decl %}
+<pre class="decl">{{ decl|safe }}</pre>
+{%- endif %}
+
+{% if !doc.is_empty() %}<div class="docblock">{{ doc|safe }}</div>{% endif %}
+
+{% call m::groups(groups, layout.root) %}{% endcall %}
+{% call m::sections(sections) %}{% endcall %}
+{% endblock %}

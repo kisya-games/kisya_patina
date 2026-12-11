@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="title">
+  <h1><span class="what">Source</span> <span class="path">{{ filename }}</span></h1>
+</div>
+<pre class="source">
+{%- for line in lines -%}
+<span class="line" id="L{{ loop.index }}"><a class="ln" href="#L{{ loop.index }}">{{ loop.index }}</a>{{ line }}</span>
+{% endfor -%}
+</pre>
+{% endblock %}

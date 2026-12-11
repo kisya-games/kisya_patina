@@ -2,6 +2,7 @@
 
 mod check;
 mod config;
+mod doc;
 
 use std::{
     fs,
@@ -95,6 +96,31 @@ enum Command {
     },
     /// List each kind of warning the compiler can produce.
     Warnings,
+    /// Generate HTML documentation for one or more Teal files.
+    Doc {
+        /// The Teal source file.
+        #[arg(required = true)]
+        file: Vec<String>,
+        /// Write the documentation into <directory>.
+        #[arg(short, long, value_name = "directory", default_value = "doc")]
+        output: String,
+        /// Do not document the modules the files require.
+        #[arg(long)]
+        no_deps: bool,
+        /// Title shown on every page, the name of the current directory by
+        /// default.
+        #[arg(long)]
+        title: Option<String>,
+        /// Do not add pages with the source of the files.
+        #[arg(long)]
+        no_sources: bool,
+        /// Version shown next to the title.
+        #[arg(long, value_name = "version")]
+        project_version: Option<String>,
+        /// Markdown file shown on the main page, like a README.
+        #[arg(long, value_name = "file")]
+        index_page: Option<String>,
+    },
     /// Report all types found in one or more Teal files
     Types {
         /// The Teal source file.
@@ -200,6 +226,18 @@ fn run(cli: Cli) -> Result<ExitCode, Fatal> {
             check::gen_command(&settings, &file, check, keep_hashbang, output.as_deref())
         },
         Command::Warnings => Ok(warnings_command(&settings.config)),
+        Command::Doc { file, output, no_deps, title, no_sources, project_version, index_page } => {
+            let args = doc::DocArgs {
+                files: &file,
+                output: &output,
+                no_deps,
+                title: title.as_deref(),
+                no_sources,
+                version: project_version.as_deref(),
+                index_page: index_page.as_deref(),
+            };
+            doc::doc_command(&settings, &args)
+        },
         Command::Check { file } => check::check_command(&settings, &file),
         Command::Types { .. } => Err(Fatal::Todo("`types` (type checking)")),
         Command::Run { .. } => Err(Fatal::Todo("`run`")),

@@ -10,6 +10,7 @@ mod functions;
 mod macroexp;
 mod modules;
 mod ops;
+mod outline;
 mod relations;
 mod resolve;
 mod show;
@@ -24,6 +25,9 @@ use std::collections::{HashMap, HashSet};
 
 use indexmap::{IndexMap, IndexSet};
 pub use modules::{Module, ModuleResolver, SearchPath};
+pub use outline::{
+    Field, FieldKind, Item, ItemId, ItemKind, Outline, OutlineModule, Piece, Record, Signature,
+};
 
 use crate::{
     Error, GenOptions, Target,
@@ -204,6 +208,7 @@ impl<'r> Session<'r> {
         let t = self.checker.check_source(filename, source)?;
         if let Some(module) = module {
             self.checker.modules.insert(module.to_string(), t);
+            self.checker.name_last_file(module);
         }
         Ok(self.checker.loaded[start..].to_vec())
     }
@@ -240,6 +245,37 @@ impl<'r> Session<'r> {
     pub fn loaded_files(&self) -> impl Iterator<Item = &str> {
         self.checker.loaded.iter().map(|r| r.filename.as_str())
     }
+
+    /// What the files checked so far export, with their `---` doc comments,
+    /// for documentation generators.
+    ///
+    /// ```
+    /// use kisya_patina::{CheckOptions, ItemKind, SearchPath, Session};
+    ///
+    /// let search = SearchPath::default();
+    /// let mut session = Session::new(&CheckOptions::default(), &search)?;
+    /// let source = "\
+    /// --- Points.
+    /// local record geo
+    ///    --- A point.
+    ///    record Point
+    ///       x: number
+    ///    end
+    ///    --- Distance to the origin.
+    ///    length: function(p: Point): number
+    /// end
+    /// return geo";
+    /// session.check_as(source, "geo.tl", Some("geo"))?;
+    /// let outline = session.outline();
+    /// let root = &outline.items[outline.modules[0].root.unwrap().0];
+    /// assert_eq!(outline.modules[0].doc.as_deref(), Some("Points."));
+    /// let ItemKind::Record(body) = &root.kind else { panic!() };
+    /// assert_eq!(outline.items[body.types[0].0].path, ["geo", "Point"]);
+    /// assert_eq!(body.fields[0].signatures[0].to_string(), "(p: Point): number");
+    /// assert_eq!(body.fields[0].doc.as_deref(), Some("Distance to the origin."));
+    /// # Ok::<(), kisya_patina::Error>(())
+    /// ```
+    pub fn outline(&self) -> Outline { outline::outline(&self.checker) }
 }
 
 /// Attribute of a variable.
@@ -405,6 +441,14 @@ struct Checker<'r> {
 /// Tree of a checked file, ready for code generation.
 struct CheckedFile {
     ast: Option<Node>,
+    /// Source text, for [`Session::outline`].
+    source: String,
+    /// File its types are positioned in.
+    file: crate::types::FileId,
+    /// Type the file returns.
+    module_type: TypeId,
+    /// Name the file was required or checked as.
+    module: Option<String>,
     hashbang: Option<String>,
     elided: HashSet<(i64, i64)>,
 }

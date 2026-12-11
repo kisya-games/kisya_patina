@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="generator" content="patina doc">
+  <title>{{ layout.title }} - {{ layout.krate }}</title>
+  <link rel="stylesheet" href="{{ layout.root }}static/patina.css">
+</head>
+<body>
+  <header class="top">
+    <a class="crate" href="{{ layout.root }}index.html">{{ layout.krate }}</a>
+    {%- if !layout.version.is_empty() %}
+    <span class="version">{{ layout.version }}</span>
+    {%- endif %}
+    <input id="search" type="search" placeholder="Filter items... (S)" autocomplete="off">
+  </header>
+
+  <div class="wrap">
+    <nav class="side">
+      {%- for m in layout.sidebar %}
+      <div class="grp" data-g="{{ m.name }}">
+        <h3>
+          <button class="tog" type="button" aria-expanded="true" aria-label="Toggle {{ m.name }}"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 3.5l2.5 2.5 2.5-2.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <a class="{% if m.current %}current{% endif %}" href="{{ layout.root }}{{ m.href }}">{{ m.name }}</a>
+          <span class="n">{{ m.items.len() }}</span>
+        </h3>
+        <ul>
+          {%- for item in m.items %}
+          <li><a class="{% if item.current %}current{% endif %}" href="{{ layout.root }}{{ item.href }}">{{ item.name }}</a></li>
+          {%- endfor %}
+        </ul>
+      </div>
+      {%- endfor %}
+    </nav>
+
+    <main>
+{% block content %}{% endblock %}
+    </main>
+  </div>
+
+  <script>
+  {
+    const q = document.getElementById("search"), side = document.querySelector(".side");
+    const narrow = () => matchMedia("(max-width:760px)").matches;
+
+    q.addEventListener("input", () => {
+      const s = q.value.toLowerCase();
+      side.classList.toggle("filtering", !!s);
+      side.querySelectorAll(".grp").forEach(g => {
+        const own = g.querySelector("h3 a").textContent.toLowerCase().includes(s);
+        let any = false;
+        g.querySelectorAll("li").forEach(li => {
+          const ok = li.textContent.toLowerCase().includes(s);
+          li.classList.toggle("hidden", !ok); any ||= ok;
+        });
+        g.classList.toggle("hidden", !!s && !any && !own);
+      });
+    });
+    q.addEventListener("keydown", e => {
+      if (e.key === "Enter") {
+        const a = side.querySelector("li:not(.hidden) a") || side.querySelector(".grp:not(.hidden) h3 a");
+        if (a) location.href = a.href;
+      }
+    });
+    document.addEventListener("keydown", e => {
+      if ((e.key === "s" || e.key === "S") && document.activeElement !== q && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); q.focus(); }
+      if (e.key === "Escape") { q.value = ""; q.dispatchEvent(new Event("input")); q.blur(); }
+    });
+
+    const KEY = "patina-collapsed:{{ layout.krate }}";
+    let stored = null; try { stored = localStorage.getItem(KEY); } catch {}
+    let closed; try { closed = new Set(JSON.parse(stored || "[]")); } catch { closed = new Set(); }
+    const groups = [...side.querySelectorAll(".grp")];
+    if (stored === null && narrow()) closed = new Set(groups.map(g => g.dataset.g));
+    const save = () => { try { localStorage.setItem(KEY, JSON.stringify([...closed])); } catch {} };
+    const setG = (g, c) => {
+      g.classList.toggle("collapsed", c);
+      g.querySelector(".tog").setAttribute("aria-expanded", !c);
+      c ? closed.add(g.dataset.g) : closed.delete(g.dataset.g);
+    };
+    groups.forEach(g => {
+      setG(g, closed.has(g.dataset.g) && !g.querySelector("li a.current"));
+      g.querySelector(".tog").addEventListener("click", () => { setG(g, !g.classList.contains("collapsed")); save(); });
+    });
+
+    if (narrow() && side.querySelector("a.current")) document.querySelector("main").scrollIntoView();
+  }
+  </script>
+</body>
+</html>

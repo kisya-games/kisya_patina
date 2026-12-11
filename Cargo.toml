@@ -25,6 +25,7 @@ categories = ["compilers", "parser-implementations"]
 
 [workspace.dependencies]
 kisya_patina = { path = ".", version = "0.24.7-dev" }
+kisya_patina_doc = { path = "crates/kisya_patina_doc", version = "0.24.7-dev" }
 thiserror = { version = "2.0.21", default-features = false }
 mlua = { version = "0.12.3", default-features = false, features = [
   "lua54",

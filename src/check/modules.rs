@@ -151,7 +151,15 @@ impl Checker<'_> {
         self.modules.insert(name.to_string(), decl);
         let t = self.check_source(&module.filename, &module.source)?;
         self.modules.insert(name.to_string(), t);
+        self.name_last_file(name);
         Ok((Some(t), Some(module.filename)))
+    }
+
+    /// Records `name` as the module name of the file checked last.
+    pub fn name_last_file(&mut self, name: &str) {
+        if let Some(file) = self.files.last_mut() {
+            file.module.get_or_insert_with(|| name.to_string());
+        }
     }
 
     /// Checks a file in the environment of the check, recording its report,
@@ -180,6 +188,10 @@ impl Checker<'_> {
                 });
                 self.files.push(super::CheckedFile {
                     ast: None,
+                    source: source.to_string(),
+                    file,
+                    module_type: t,
+                    module: None,
                     hashbang: None,
                     elided: Default::default(),
                 });
@@ -239,6 +251,10 @@ impl Checker<'_> {
             self.add_compat_entries(&mut ast, &needs_compat)?;
             self.files.push(super::CheckedFile {
                 ast: Some(ast),
+                source: source.to_string(),
+                file,
+                module_type,
+                module: None,
                 hashbang,
                 elided: elided.iter().map(|w| (w.y, w.x)).collect(),
             });

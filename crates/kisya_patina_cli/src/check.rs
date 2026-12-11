@@ -13,7 +13,7 @@ use crate::{Fatal, Settings, config::Compat, output_filename, read_input, write_
 
 /// Module search path of the settings, like `package.path` with the
 /// `include_dir`s of `tl`.
-fn search_path(settings: &Settings) -> SearchPath {
+pub fn search_path(settings: &Settings) -> SearchPath {
     let mut search = SearchPath::from_env();
     for dir in &settings.config.include_dir {
         search = search.with_include_dir(dir);
@@ -22,7 +22,7 @@ fn search_path(settings: &Settings) -> SearchPath {
 }
 
 /// Environment for `files`, like `setup_env`.
-fn session<'r>(
+pub fn session<'r>(
     settings: &Settings,
     files: &[String],
     search: &'r SearchPath,
@@ -51,7 +51,8 @@ fn session<'r>(
 pub fn check_command(settings: &Settings, files: &[String]) -> Result<ExitCode, Fatal> {
     let search = search_path(settings);
     let mut session = session(settings, files, &search)?;
-    let (mut reports, _) = load_files(settings, &mut session, files, &search)?;
+    let (mut reports, _) =
+        load_files(settings, &mut session, files, &search, filename_to_module_name)?;
 
     let ok = report_all(settings, &mut reports, false);
     if ok && !settings.quiet && files.len() == 1 {
@@ -86,7 +87,8 @@ pub fn gen_command(
     }
     let search = search_path(settings);
     let mut session = session(settings, files, &search)?;
-    let (mut reports, names) = load_files(settings, &mut session, files, &search)?;
+    let (mut reports, names) =
+        load_files(settings, &mut session, files, &search, filename_to_module_name)?;
     let options = GenOptions { target: settings.target, keep_hashbang };
     for (file, name) in files.iter().zip(&names) {
         let syntax = reports.iter().any(|r| &r.filename == name && !r.syntax_errors.is_empty());
@@ -104,11 +106,12 @@ pub fn gen_command(
 
 /// Checks `files` after the module of `global_env_def`, returning the
 /// reports of every loaded file and the name each input was checked as.
-fn load_files(
+pub fn load_files(
     settings: &Settings,
     session: &mut Session,
     files: &[String],
     search: &SearchPath,
+    module_name: fn(&str, &str) -> String,
 ) -> Result<(Vec<CheckReport>, Vec<String>), Fatal> {
     let mut reports = Vec::new();
     let mut names = Vec::new();
@@ -128,11 +131,8 @@ fn load_files(
             continue;
         }
         let (name, source) = read_input(file)?;
-        let module = if file == "-" {
-            "stdin".to_string()
-        } else {
-            filename_to_module_name(file, search.path())
-        };
+        let module =
+            if file == "-" { "stdin".to_string() } else { module_name(file, search.path()) };
         reports.extend(session.check_as(&source, &name, Some(&module))?);
         names.push(name);
     }
@@ -141,7 +141,7 @@ fn load_files(
 
 /// Prints the diagnostics of every file, only syntax errors when
 /// `syntax_only`, like `report_all_errors`; `false` when there are errors.
-fn report_all(settings: &Settings, reports: &mut [CheckReport], syntax_only: bool) -> bool {
+pub fn report_all(settings: &Settings, reports: &mut [CheckReport], syntax_only: bool) -> bool {
     let mut ok = true;
     for report in reports {
         if report_errors("syntax error", &report.filename, &report.syntax_errors) {
@@ -211,7 +211,7 @@ fn filename_to_module_name(filename: &str, path: &str) -> String {
 
 /// Whether `s` matches `template`, each `?` standing for one character or
 /// more.
-fn template_matches(template: &str, s: &str) -> bool {
+pub fn template_matches(template: &str, s: &str) -> bool {
     let parts: Vec<&str> = template.split('?').collect();
     let (Some(first), Some(last)) = (parts.first(), parts.last()) else { return false };
     if parts.len() == 1 {

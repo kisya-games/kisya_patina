@@ -1,0 +1,26 @@
+{% macro groups(groups, root) %}
+{%- for group in groups %}
+{%- if !group.items.is_empty() %}
+<h2 id="{{ group.id }}">{{ group.title }}<span class="n">{{ group.items.len() }}</span></h2>
+<div class="items">
+  {%- for item in group.items %}
+  <div class="item"><a class="{{ item.kind }}" href="{{ root }}{{ item.href }}">{{ item.name }}</a><div class="summary">{{ item.summary|safe }}</div></div>
+  {%- endfor %}
+</div>
+{%- endif %}
+{%- endfor %}
+{% endmacro %}
+
+{% macro sections(sections) %}
+{%- for section in sections %}
+<h2 id="{{ section.id }}">{{ section.title }}<span class="n">{{ section.members.len() }}</span></h2>
+{%- for m in section.members %}
+<div class="member" id="{{ m.id }}">
+  {%- for sig in m.sigs %}
+  <div class="sig"><a class="anchor" href="#{{ m.id }}">&sect;</a>{{ sig|safe }}</div>
+  {%- endfor %}
+  {%- if !m.doc.is_empty() %}<div class="docblock">{{ m.doc|safe }}</div>{% endif %}
+</div>
+{%- endfor %}
+{%- endfor %}
+{% endmacro %}
