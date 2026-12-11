@@ -50,37 +50,34 @@ exactly what `tl` 0.24.7 does. Until it is released, the version carries a `-dev
 
 ## Feature parity
 
-Compared to `tl` of the same version.
+Compared to `tl` of the same version: ✅ done, 🟡 partial, ⏳ not yet.
 
 ### Library
 
-| tl | kisya_patina | Status |
-|----|--------------|--------|
-| `tl.parse` | `parse` | yes for valid programs (the whole `tl` test suite and `tl.tl`), including types and positions, which match the tree of `tl.parse`; 5 invalid programs of the `tl` test suite are still accepted, e.g. unknown `<attributes>` or keywords used as names |
-| `tl.generate`, `tl.pretty_print_ast` | `Program::generate`, `compile` | yes, default mode only (no `preserve_indent = false` fast mode) |
-| `tl.gen`, generating a checked tree | `compile_checked`, `Session::generate` | yes: the same code as `tl gen` on every program of the `tl` test suite and on `tl.tl`, for Lua 5.1 and 5.4: unused local types left out, macroexps expanded, compat-5.3 code |
-| syntax error messages | `Error::Syntax` | no: position only, messages differ from `tl` |
-| `tl.check`, type errors and warnings | `check`, `check_with`, `Session` | yes: the same errors and warnings as `tl` on every program of the `tl` test suite and on `tl.tl`; modules of `require` are found like `tl` does (`SearchPath`) or by any `ModuleResolver`; TODO: lax mode (`.lua` files) |
-| `tl.process` | `Session::check`, `Session::generate` | yes |
-| `tl.load` | | TODO: needs a Lua VM, which the library does not embed |
-| `tl.get_types`, `tl.symbols_in_scope` | | TODO: type reports |
+| | tl | kisya_patina | Notes |
+|:-:|----|--------------|-------|
+| ✅ | `tl.parse` | `parse` | same tree, types and positions |
+| ✅ | `tl.generate` | `Program::generate`, `compile` | default mode only, no `preserve_indent = false` |
+| ✅ | `tl.check` | `check`, `check_with`, `Session` | same errors and warnings; modules via `SearchPath` or any `ModuleResolver` |
+| ✅ | `tl.process` | `Session::check`, `Session::generate` | |
+| ✅ | `tl gen` output | `compile_checked` | Lua 5.1 and 5.4, compat-5.3 code, macroexps |
+| 🟡 | syntax errors | `Error::Syntax` | position only; 5 invalid test programs still accepted |
+| ⏳ | lax mode | | checking `.lua` files |
+| ⏳ | `tl.get_types`, `tl.symbols_in_scope` | | type reports |
+| ⏳ | `tl.load` | | needs a Lua VM, the library has none |
 
 ### Command line
 
-| tl | patina | Status |
-|----|--------|--------|
-| `tl gen` | `patina gen` | yes, type checking first like `tl gen`; `.lua` inputs (lax mode) are TODO |
-| `gen -o`, `gen --keep-hashbang`, `-p`, `-q` | same | yes |
-| `--gen-target` | same | yes |
-| `--gen-compat` | same | yes |
-| `gen --check` | same | yes |
-| `tl check` | `patina check` | yes, same output; `.lua` inputs (lax mode) are TODO |
-| `tl types` | `patina types` | TODO: type reports |
-| `tl warnings` | `patina warnings` | yes |
-| `tl run` | `patina run` | TODO |
-| `tlconfig.lua` | same | yes, executed with Lua 5.4 (only the binary embeds Lua, the library does not) |
-| `--global-env-def`, `-I`, `--feat-arity`, `--wdisable`, `--werror` | same | yes |
-| `--version` | same | yes, prints the `tl` version |
+| | tl | patina | Notes |
+|:-:|----|--------|-------|
+| ✅ | `tl gen` | `patina gen` | with `-o`, `--check`, `--keep-hashbang` |
+| ✅ | `tl check` | `patina check` | same output |
+| ✅ | `tl warnings` | `patina warnings` | |
+| ✅ | `tlconfig.lua` | same | run by the embedded Lua 5.4 |
+| ✅ | global options | same | `--gen-target`, `--gen-compat`, `-I`, `--global-env-def`, `--feat-arity`, `--wdisable`, `--werror`, `-p`, `-q`, `--version` |
+| ⏳ | `.lua` inputs | | lax mode |
+| ⏳ | `tl types` | `patina types` | type reports |
+| ⏳ | `tl run` | `patina run` | |
 
 ## Development
 
