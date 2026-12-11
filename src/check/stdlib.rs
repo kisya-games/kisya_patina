@@ -90,6 +90,29 @@ fn load() -> Result<Env, Error> {
         let id = super::VarId(c.vars.len() - 1);
         c.st[0].vars.insert(name.to_string(), id);
     }
+    for name in [
+        "io",
+        "math",
+        "string",
+        "table",
+        "utf8",
+        "coroutine",
+        "os",
+        "package",
+        "debug",
+        "load",
+        "loadfile",
+        "assert",
+        "pairs",
+        "ipairs",
+        "pcall",
+        "xpcall",
+        "rawlen",
+    ] {
+        if let Some(&v) = c.st[0].vars.get(name) {
+            c.vars[v.0].needs_compat = true;
+        }
+    }
     c.types.current_file = FileId::Main;
     let globals = c.st.swap_remove(0).vars;
     let std_modules = globals

@@ -842,10 +842,11 @@ impl Checker<'_> {
         match &self.types[t].kind {
             TypeKind::SelfType { .. } => t = self.type_of_self(rw),
             TypeKind::String { .. } | TypeKind::Enum { .. } => {
-                match self.st[0].vars.get("string") {
-                    Some(v) => t = self.vars[v.0].t,
+                match self.modules.get("string") {
+                    Some(&s) => t = s,
                     None => return self.unsupported("string methods", rw),
                 }
+                self.needs_compat.insert("string".into());
             },
             _ => {},
         }

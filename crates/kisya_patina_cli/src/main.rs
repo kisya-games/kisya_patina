@@ -14,7 +14,7 @@ use clap::{
     builder::{PossibleValuesParser, TypedValueParser},
 };
 use config::{Compat, Config, FEAT_ARITY, WARNING_KINDS};
-use kisya_patina::{GenOptions, TEAL_VERSION, Target};
+use kisya_patina::{TEAL_VERSION, Target};
 
 /// A minimalistic typed dialect of Lua.
 #[derive(Debug, Parser)]
@@ -125,11 +125,6 @@ pub enum Fatal {
     Message(String),
     #[error("patina: {0}")]
     Check(#[from] kisya_patina::Error),
-    #[error(
-        "patina: generating compat53 code (`--gen-compat optional`, the default of tl) is not \
-         implemented yet, pass `--gen-compat off`"
-    )]
-    Compat,
 }
 
 /// Settings of a command, from `tlconfig.lua` and the command line.
@@ -202,62 +197,13 @@ fn run(cli: Cli) -> Result<ExitCode, Fatal> {
 
     match command {
         Command::Gen { file, check, keep_hashbang, output } => {
-            gen_command(&settings, &file, check, keep_hashbang, output.as_deref())
+            check::gen_command(&settings, &file, check, keep_hashbang, output.as_deref())
         },
         Command::Warnings => Ok(warnings_command(&settings.config)),
         Command::Check { file } => check::check_command(&settings, &file),
         Command::Types { .. } => Err(Fatal::Todo("`types` (type checking)")),
         Command::Run { .. } => Err(Fatal::Todo("`run`")),
     }
-}
-
-fn gen_command(
-    settings: &Settings,
-    files: &[String],
-    check: bool,
-    keep_hashbang: bool,
-    output: Option<&str>,
-) -> Result<ExitCode, Fatal> {
-    if output.is_some() && files.len() != 1 {
-        return Err(Fatal::OutputForMany);
-    }
-    if check {
-        return Err(Fatal::Todo("`gen --check` (type checking)"));
-    }
-    if settings.compat != Compat::Off {
-        return Err(Fatal::Compat);
-    }
-
-    let options = GenOptions { target: settings.target, keep_hashbang };
-    let mut results = Vec::new();
-    for file in files {
-        let (name, source) = read_input(file)?;
-        let out = output.map(str::to_string).or_else(|| output_filename(file));
-        results.push((name, out, kisya_patina::compile(&source, &options)));
-    }
-
-    let mut errors = Vec::new();
-    for (name, out, result) in results {
-        match result {
-            Ok(code) => {
-                if let Some(out) = out {
-                    write_out(settings, &out, code)?;
-                }
-            },
-            Err(err) => errors.push((name, err)),
-        }
-    }
-
-    for (name, err) in &errors {
-        let (y, x) = err.position();
-        let category = if err.is_syntax() { "syntax error" } else { "error" };
-        eprintln!("========================================");
-        eprintln!("1 {category}:");
-        eprintln!("{name}:{y}:{x}: {err}");
-        eprintln!("----------------------------------------");
-        eprintln!("1 {category}");
-    }
-    Ok(if errors.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE })
 }
 
 pub fn read_input(file: &str) -> Result<(String, String), Fatal> {
@@ -288,7 +234,7 @@ pub fn output_filename(file: &str) -> Option<String> {
     Some(if ext == Some("lua") { format!("{name}.out.lua") } else { format!("{name}.lua") })
 }
 
-fn write_out(settings: &Settings, file: &str, mut code: String) -> Result<(), Fatal> {
+pub fn write_out(settings: &Settings, file: &str, mut code: String) -> Result<(), Fatal> {
     let pretty = if file == "-" { "<stdout>" } else { file };
     if settings.pretend {
         println!("Would Write: {pretty}");

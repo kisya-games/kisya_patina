@@ -7,18 +7,11 @@ use type_sitter::{HasChildren, Node as _};
 pub use types::unquote;
 
 use crate::{
-    ast::{
-        CastType, FunctionDef, Kind, ListKind, MacroexpDef, Newtype, Node, Operator, RecordField,
-        TableKey, TokenKind,
-    },
+    ast::{FunctionDef, Kind, ListKind, MacroexpDef, Node, Operator, TableKey, TokenKind},
     error::{Error, unsupported},
     nodes as ts, stack,
     types::{TypeId, TypeKind, Types, Where},
 };
-
-/// Type names an alias to which `tl` emits as `{}`.
-const SIMPLE_TYPES: [&str; 9] =
-    ["nil", "any", "number", "string", "thread", "boolean", "integer", "self", "table"];
 
 /// Converts a tree-sitter-teal tree into a `tl`-shaped [`Node`] tree.
 pub struct Lowerer<'a> {
@@ -341,8 +334,6 @@ impl<'a> Lowerer<'a> {
         name: &str,
     ) -> Result<Node, Error> {
         let start = at(value);
-        let generic = typeargs.is_some();
-        let emit = if generic { Newtype::Empty } else { self.newtype(value)? };
         let mut def = self.newtype_def(value)?;
         let is_alias = self.is_alias(def);
         if let Some(typeargs) = typeargs {
@@ -354,7 +345,7 @@ impl<'a> Lowerer<'a> {
         }
         self.set_declname(def, name);
         let newtype = self.typedecl(start, def, is_alias);
-        Ok(Node::new(start, Kind::Newtype { newtype, emit }))
+        Ok(Node::new(start, Kind::Newtype { newtype }))
     }
 
     fn type_require(&self, node: ts::TypeRequire) -> Result<Node, Error> {
@@ -371,59 +362,27 @@ impl<'a> Lowerer<'a> {
     fn type_constructor(&self, raw: TsNode) -> Result<Node, Error> {
         let scope = first_child(raw)?;
         let start = at(scope);
-        let (name, def, emit) = if let Ok(node) = ts::RecordDeclaration::try_from_raw(raw) {
+        let (name, def) = if let Ok(node) = ts::RecordDeclaration::try_from_raw(raw) {
             let body = node.record_body()?;
-            let generic = node.typeargs().is_some();
-            let emit = self.record_newtype(generic, body.others(&mut body.walk()))?;
             let typeargs = node.typeargs().transpose()?.map(|t| t.into_raw());
-            (node.name()?, self.type_body(start, "record", typeargs, body.into_raw())?, emit)
+            (node.name()?, self.type_body(start, "record", typeargs, body.into_raw())?)
         } else if let Ok(node) = ts::InterfaceDeclaration::try_from_raw(raw) {
             let body = node.interface_body()?;
-            let generic = node.typeargs().is_some();
-            let emit = self.record_newtype(generic, body.others(&mut body.walk()))?;
             let typeargs = node.typeargs().transpose()?.map(|t| t.into_raw());
-            (node.name()?, self.type_body(start, "interface", typeargs, body.into_raw())?, emit)
+            (node.name()?, self.type_body(start, "interface", typeargs, body.into_raw())?)
         } else {
             let node = ts::EnumDeclaration::try_from_raw(raw)?;
-            let def = self.type_body(start, "enum", None, node.enum_body()?.into_raw())?;
-            (node.name()?, def, Newtype::Empty)
+            (node.name()?, self.type_body(start, "enum", None, node.enum_body()?.into_raw())?)
         };
         self.set_declname(def, self.text(name.into_raw()));
         let newtype = self.typedecl(start, def, false);
         let var = self.token(name.into_raw(), TokenKind::Identifier).boxed();
-        let value = Node::new(start, Kind::Newtype { newtype, emit }).boxed();
+        let value = Node::new(start, Kind::Newtype { newtype }).boxed();
         let kind = match scope.kind() {
             "local" => Kind::LocalType { var, value },
             _ => Kind::GlobalType { var, value: Some(value) },
         };
         Ok(Node::new(start, kind))
-    }
-
-    fn newtype(&self, mut value: TsNode) -> Result<Newtype, Error> {
-        while let Ok(paren) = ts::ParenthesizedType::try_from_raw(value) {
-            value = paren.r#type()?.into_raw();
-        }
-        if let Ok(record) = ts::AnonRecord::try_from_raw(value) {
-            let body = record.record_body()?;
-            return self.record_newtype(record.typeargs().is_some(), body.others(&mut body.walk()));
-        }
-        if let Ok(interface) = ts::AnonInterface::try_from_raw(value) {
-            let body = interface.interface_body()?;
-            let generic = interface.typeargs().is_some();
-            return self.record_newtype(generic, body.others(&mut body.walk()));
-        }
-        Ok(match ts::Type::try_from_raw(value) {
-            Ok(ts::Type::SimpleType(simple)) => {
-                let name = self.text(simple.name()?.into_raw());
-                if SIMPLE_TYPES.contains(&name) {
-                    Newtype::Empty
-                } else {
-                    Newtype::Nominal(vec![name.to_string()])
-                }
-            },
-            Ok(ts::Type::TypeIndex(index)) => Newtype::Nominal(self.type_index_names(index)?),
-            _ => Newtype::Empty,
-        })
     }
 
     fn type_index_names(&self, node: ts::TypeIndex) -> Result<Vec<String>, Error> {
@@ -437,40 +396,6 @@ impl<'a> Lowerer<'a> {
             }
         }
         Ok(names)
-    }
-
-    /// Value of a record or interface type: `{}` when generic, otherwise the
-    /// nested records `tl` declares along with it.
-    fn record_newtype<'t, E: type_sitter::Node<'t>>(
-        &self,
-        generic: bool,
-        entries: impl Iterator<Item = type_sitter::NodeResult<'t, E>>,
-    ) -> Result<Newtype, Error> {
-        Ok(if generic { Newtype::Empty } else { Newtype::Record(self.record_fields(entries)?) })
-    }
-
-    fn record_fields<'t, E: type_sitter::Node<'t>>(
-        &self,
-        entries: impl Iterator<Item = type_sitter::NodeResult<'t, E>>,
-    ) -> Result<Vec<RecordField>, Error> {
-        let mut fields = Vec::new();
-        for entry in entries {
-            let entry = entry?.into_raw();
-            let (name, body) = if let Ok(record) = ts::RecordDeclaration::try_from_raw(entry) {
-                (record.name()?, record.record_body()?)
-            } else if let Ok(typedef) = ts::Typedef::try_from_raw(entry)
-                && let Some(record) = typedef.value()?.as_anon_record()
-            {
-                (typedef.name()?, record.record_body()?)
-            } else {
-                continue;
-            };
-            fields.push(RecordField {
-                name: self.text(name.into_raw()).to_string(),
-                fields: self.record_fields(body.others(&mut body.walk()))?,
-            });
-        }
-        Ok(fields)
     }
 
     fn return_statement(&self, node: ts::ReturnStatement) -> Result<Node, Error> {
@@ -891,10 +816,7 @@ impl<'a> Lowerer<'a> {
             };
             while let Some(Item::Postfix(op, op_at, typ)) = items.get(*pos) {
                 *pos += 1;
-                let cast = Node::new(at(*typ), Kind::Cast {
-                    casttype: self.cast_type(*typ)?,
-                    check: self.cast_check(*typ),
-                });
+                let cast = Node::new(at(*typ), Kind::Cast { casttype: self.cast_type(*typ)? });
                 e1 =
                     Node::new(*op_at, Kind::Op { op: *op, e1: e1.boxed(), e2: Some(cast.boxed()) });
             }
@@ -926,27 +848,6 @@ impl<'a> Lowerer<'a> {
             }
             Ok(lhs)
         })
-    }
-
-    fn cast_check(&self, typ: TsNode) -> CastType {
-        if typ.kind() == <ts::Nil as type_sitter::Node>::KIND {
-            return CastType::Nil;
-        }
-        match ts::Type::try_from_raw(typ) {
-            Ok(ts::Type::SimpleType(simple)) => {
-                match simple.name().map_or("", |n| self.text(n.into_raw())) {
-                    "integer" => CastType::Integer,
-                    "nil" => CastType::Nil,
-                    "string" => CastType::Lua("string"),
-                    "number" => CastType::Lua("number"),
-                    "boolean" => CastType::Lua("boolean"),
-                    "thread" => CastType::Lua("thread"),
-                    _ => CastType::Lua("table"),
-                }
-            },
-            Ok(ts::Type::FunctionType(_)) => CastType::Lua("function"),
-            _ => CastType::Lua("table"),
-        }
     }
 }
 

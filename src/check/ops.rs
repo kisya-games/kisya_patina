@@ -7,7 +7,7 @@ use super::{
 };
 use crate::{
     Error,
-    ast::{Fact, Kind, Node, TokenKind},
+    ast::{Fact, Kind, Node, Operator, TokenKind},
     lower::unquote,
     types::{TypeId, TypeKind, Where},
 };
@@ -44,8 +44,52 @@ fn constnum(node: &Node) -> Option<f64> {
 }
 
 impl Checker<'_> {
-    /// Operators, like the `op` callbacks of `visit_node`.
+    /// Operators, like the `op` callbacks of `visit_node`, applying the
+    /// macroexp of the call or metamethod, like `visit_node.after`.
     pub fn visit_op(&mut self, node: &mut Node) -> Result<TypeId, Error> {
+        self.last_expansion = None;
+        let t = self.visit_op_inner(node)?;
+        if let Some((w, m, is_method)) = self.last_expansion.take()
+            && w == node.w()
+            && let Kind::Op { op, e1, e2 } = &node.kind
+        {
+            let mut args = Vec::new();
+            if op.op == "@funcall" {
+                if is_method {
+                    args.push(match &e1.kind {
+                        Kind::Op { e1: obj, .. } => (**obj).clone(),
+                        _ => (**e1).clone(),
+                    });
+                }
+                if let Some(Kind::List(_, items)) = e2.as_deref().map(|e| &e.kind) {
+                    args.extend(items.iter().cloned());
+                }
+            } else {
+                let mut operands = vec![(**e1).clone()];
+                if let Some(e2) = e2.as_deref()
+                    && op.op != "is"
+                    && op.arity == 2
+                {
+                    operands.push(e2.clone());
+                }
+                if matches!(op.op, ">" | ">=") {
+                    operands.reverse();
+                }
+                if is_method {
+                    args.push((**e1).clone());
+                }
+                args.extend(operands);
+            }
+            if let Some(expanded) = super::macroexp::expand(w, &args, &m) {
+                let known = node.info.known.take();
+                *node = expanded;
+                node.info.known = known;
+            }
+        }
+        Ok(t)
+    }
+
+    fn visit_op_inner(&mut self, node: &mut Node) -> Result<TypeId, Error> {
         let w = node.w();
         let expected = node.info.expected;
         let Node { kind, info, .. } = node;
@@ -193,6 +237,15 @@ impl Checker<'_> {
                 let btype = self.types.add(ew, TypeKind::String { literal: Some(key) });
                 let nodes = IndexNodes { aw: e1w, a_var: var_name(e1), bw: ew, b_constnum: None };
                 let t = self.type_check_index(&nodes, ua, btype)?;
+                if self.types[t].needs_compat
+                    && self.gen_compat != super::GenCompat::Off
+                    && let Some(v) = var_name(e1)
+                    && let Kind::Token(TokenKind::Identifier, k) = &e2.kind
+                {
+                    let k = k.clone();
+                    self.needs_compat.insert(format!("{v}.{k}"));
+                    *kind = Kind::Token(TokenKind::Variable, format!("_tl_{v}_{k}"));
+                }
                 return Ok(t);
             },
             "@index" => {
@@ -206,61 +259,77 @@ impl Checker<'_> {
                 return self.type_check_index(&nodes, ua, ub);
             },
             "is" => {
-                if matches!(self.types[rb].kind, TypeKind::Integer)
-                    && self.gen_target == crate::Target::Lua51
-                {
-                    return self.unsupported("compat math.type", w);
+                let mut add_type = false;
+                if matches!(self.types[rb].kind, TypeKind::Integer) {
+                    self.needs_compat.insert("math".into());
+                } else if !matches!(self.types[rb].kind, TypeKind::Nil) {
+                    add_type = true;
                 }
                 if matches!(self.types[ra].kind, TypeKind::Typedecl(_)) {
                     self.error(w, "can only use 'is' on variables, not types", &[]);
                 } else if let Some(var) = var_name(e1) {
+                    let has_meta;
                     if let TypeKind::Union { types } = self.types[rb].kind.clone() {
-                        let mut facts = Vec::new();
-                        for t in types {
-                            let st = self.structural(t)?;
-                            self.check_metamethod(
-                                e1w,
-                                [Some(e1w), Some(e1w)],
-                                "__is",
-                                ra,
-                                Some(st),
-                                ra,
-                                Some(t),
-                                false,
-                            )?;
-                            facts.push(Fact::Var {
-                                eq: false,
-                                var: var.clone(),
-                                typ: t,
-                                w: e1w,
-                                no_infer: false,
-                            });
+                        let var_node = (**e1).clone();
+                        let mut has_any = false;
+                        let mut is_nodes = Vec::new();
+                        for &t in &types {
+                            let (node, has) = self.make_is_node(&var_node, &var, ra, t)?;
+                            has_any |= has;
+                            is_nodes.push(node);
                         }
-                        let n = facts.len();
+                        let n = is_nodes.len();
                         if n >= 2 {
-                            let last = facts.pop().unwrap_or(Fact::Truthy);
-                            let prev = facts.pop().unwrap_or(Fact::Truthy);
-                            info.known = Some(Fact::Or(
-                                std::sync::Arc::new(prev),
-                                std::sync::Arc::new(last),
-                            ));
+                            let facts: Vec<Option<Fact>> =
+                                is_nodes.iter().map(|n| n.info.known.clone()).collect();
+                            let or_op = Operator { op: "or", arity: 2, prec: 1 };
+                            let mut rest = is_nodes.pop().map(Node::boxed);
+                            while is_nodes.len() > 1 {
+                                let left = is_nodes.pop().map(Node::boxed);
+                                let mut or = Node::new(e1w, Kind::Op {
+                                    op: or_op,
+                                    e1: left.unwrap_or_else(|| Node::new(e1w, Kind::Break).boxed()),
+                                    e2: rest,
+                                });
+                                or.y = e1w.y;
+                                rest = Some(or.boxed());
+                            }
+                            let first = is_nodes.pop().map(Node::boxed);
+                            if let (Some(Some(a)), Some(Some(b))) =
+                                (facts.get(n - 2).cloned(), facts.get(n - 1).cloned())
+                            {
+                                info.known =
+                                    Some(Fact::Or(std::sync::Arc::new(a), std::sync::Arc::new(b)));
+                            }
+                            if let Some(first) = first {
+                                *kind = Kind::Op { op: or_op, e1: first, e2: rest };
+                            }
                         }
-                        return Ok(self.types.add(w, TypeKind::Boolean));
+                        has_meta = has_any;
+                    } else {
+                        let b = self.resolve_typedecl(rb);
+                        let meta = self.check_metamethod(
+                            w,
+                            [Some(e1w), e2w],
+                            "__is",
+                            ra,
+                            Some(b),
+                            ua,
+                            Some(ub),
+                            false,
+                        )?;
+                        info.known =
+                            Some(Fact::Var { eq: false, var, typ: ub, w, no_infer: false });
+                        has_meta = meta.is_some();
                     }
-                    let b = self.resolve_typedecl(rb);
-                    self.check_metamethod(
-                        w,
-                        [Some(e1w), e2w],
-                        "__is",
-                        ra,
-                        Some(b),
-                        ua,
-                        Some(ub),
-                        false,
-                    )?;
-                    info.known = Some(Fact::Var { eq: false, var, typ: ub, w, no_infer: false });
+                    if has_meta {
+                        add_type = false;
+                    }
                 } else {
                     self.error(w, "can only use 'is' on variables", &[]);
+                }
+                if add_type {
+                    self.needs_compat.insert("type".into());
                 }
                 return Ok(self.types.add(w, TypeKind::Boolean));
             },
@@ -421,10 +490,10 @@ impl Checker<'_> {
             if let TypeKind::Union { types } = self.types[ra].kind.clone() {
                 ra = self.unite(w, &types, true);
             }
-            let kind = self.types[ra].kind.clone();
-            let mut tn = table(kind.typename());
+            let rkind = self.types[ra].kind.clone();
+            let mut tn = table(rkind.typename());
             if tn.is_none()
-                && let Some(r) = kind.record_like()
+                && let Some(r) = rkind.record_like()
             {
                 for &iface in r.interface_list.iter().flatten() {
                     if let Some(x) = table(self.types[iface].kind.typename()) {
@@ -434,14 +503,16 @@ impl Checker<'_> {
                 }
             }
             let mut t = tn.map(|k| self.types.add(w, k));
+            let mut meta_on_operator = None;
             if t.is_none()
                 && let Some(mt) = unop_metamethod(op.op)
             {
-                t = self
-                    .check_metamethod(w, [Some(e1w), None], mt, ra, None, ua, None, false)?
-                    .map(|x| x.0);
+                let r =
+                    self.check_metamethod(w, [Some(e1w), None], mt, ra, None, ua, None, false)?;
+                t = r.map(|x| x.0);
+                meta_on_operator = r.map(|x| x.1);
             }
-            if let TypeKind::Map { keys, .. } = kind {
+            if let TypeKind::Map { keys, .. } = rkind {
                 if matches!(self.types[keys].kind, TypeKind::Number | TypeKind::Integer) {
                     self.warning(
                         "hint",
@@ -454,7 +525,17 @@ impl Checker<'_> {
                 }
             }
             if op.op == "~" && self.gen_target == crate::Target::Lua51 {
-                return self.unsupported("compat bnot", w);
+                let a = (**e1).clone();
+                *kind = match meta_on_operator {
+                    Some(which) => {
+                        self.needs_compat.insert("mt".into());
+                        compat_mt_call(w, "__bnot", which, vec![a])
+                    },
+                    None => {
+                        self.needs_compat.insert("bit32".into());
+                        compat_call(w, "bit32", "bnot", vec![a])
+                    },
+                };
             }
             let Some(t) = t else {
                 let msg = format!("cannot use operator '{}' on type %s", op.op.replace('%', "%%"));
@@ -524,8 +605,32 @@ impl Checker<'_> {
             }
             if self.gen_target == crate::Target::Lua51
                 && matches!(op.op, "//" | "&" | "|" | "~" | ">>" | "<<")
+                && let Some(b) = e2.as_deref()
             {
-                return self.unsupported("compat operator", w);
+                let (a, b) = ((**e1).clone(), b.clone());
+                *kind = match meta_on_operator {
+                    Some(which) => {
+                        self.needs_compat.insert("mt".into());
+                        compat_mt_call(w, binop_metamethod(op.op).unwrap_or(""), which, vec![a, b])
+                    },
+                    None if op.op == "//" => {
+                        let div = Operator { op: "/", arity: 2, prec: 10 };
+                        let div =
+                            Node::new(w, Kind::Op { op: div, e1: a.boxed(), e2: Some(b.boxed()) });
+                        compat_call(w, "math", "floor", vec![div])
+                    },
+                    None => {
+                        self.needs_compat.insert("bit32".into());
+                        let name = match op.op {
+                            "&" => "band",
+                            "|" => "bor",
+                            "~" => "bxor",
+                            ">>" => "rshift",
+                            _ => "lshift",
+                        };
+                        compat_call(w, "bit32", name, vec![a, b])
+                    },
+                };
             }
             let Some(t) = t else {
                 if op.op == "or" {
@@ -951,4 +1056,65 @@ fn binop_table(op: &str) -> Option<BinopTable> {
         },
         _ => return None,
     })
+}
+
+impl Checker<'_> {
+    /// `var is t` built for a member `t` of a union, with whether `t` has an
+    /// `__is` metamethod, like `make_is_node`.
+    fn make_is_node(
+        &mut self,
+        var_node: &Node,
+        var: &str,
+        v: TypeId,
+        t: TypeId,
+    ) -> Result<(Node, bool), Error> {
+        let w = var_node.w();
+        let casttype = self.infer_at(w, t)?;
+        let cast = Node::new(w, Kind::Cast { casttype });
+        let op = crate::ast::Operator { op: "is", arity: 2, prec: 3 };
+        let mut node =
+            Node::new(w, Kind::Op { op, e1: var_node.clone().boxed(), e2: Some(cast.boxed()) });
+        let sv = self.structural(v)?;
+        let st = self.structural(t)?;
+        self.last_expansion = None;
+        let has =
+            self.check_metamethod(w, [Some(w), Some(w)], "__is", sv, Some(st), v, Some(t), false)?;
+        if let Some((_, m, is_method)) = self.last_expansion.take() {
+            let mut args = vec![var_node.clone()];
+            if is_method {
+                args.push(var_node.clone());
+            }
+            if let Some(expanded) = super::macroexp::expand(w, &args, &m) {
+                node = expanded;
+            }
+        }
+        node.info.known =
+            Some(Fact::Var { eq: false, var: var.to_string(), typ: t, w, no_infer: false });
+        Ok((node, has.is_some()))
+    }
+}
+
+/// `module.func(args)` at `w`, like `convert_node_to_compat_call`.
+fn compat_call(w: Where, module: &str, func: &str, args: Vec<Node>) -> Kind {
+    let dot = Operator { op: ".", arity: 2, prec: 100 };
+    let callee = Node::new(w, Kind::Op {
+        op: dot,
+        e1: Node::new(w, Kind::Token(TokenKind::Identifier, module.into())).boxed(),
+        e2: Some(Node::new(w, Kind::Token(TokenKind::Identifier, func.into())).boxed()),
+    });
+    let args = Node::new(w, Kind::List(crate::ast::ListKind::Expressions, args));
+    Kind::Op { op: Operator::suffix("@funcall"), e1: callee.boxed(), e2: Some(args.boxed()) }
+}
+
+/// `_tl_mt("name", which, args)` at `w`, like
+/// `convert_node_to_compat_mt_call`.
+fn compat_mt_call(w: Where, mt_name: &str, which: usize, args: Vec<Node>) -> Kind {
+    let mut list = vec![
+        Node::new(w, Kind::Token(TokenKind::String, format!("\"{mt_name}\""))),
+        Node::new(w, Kind::Token(TokenKind::Integer, which.to_string())),
+    ];
+    list.extend(args);
+    let callee = Node::new(w, Kind::Token(TokenKind::Identifier, "_tl_mt".into()));
+    let args = Node::new(w, Kind::List(crate::ast::ListKind::Expressions, list));
+    Kind::Op { op: Operator::suffix("@funcall"), e1: callee.boxed(), e2: Some(args.boxed()) }
 }

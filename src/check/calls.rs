@@ -174,6 +174,12 @@ impl Checker<'_> {
         }
         self.commit_scope_transaction();
         let ret = self.assert_resolved_typevars_at(w, ret)?;
+        if let Some(f) = f
+            && let TypeKind::Function(fun) = &self.types[f].kind
+            && let Some(m) = &fun.macroexp
+        {
+            self.last_expansion = Some((w, m.clone(), is_method));
+        }
         Ok((ret, f))
     }
 

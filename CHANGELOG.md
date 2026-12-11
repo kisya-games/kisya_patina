@@ -19,7 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - A type checker reporting the same errors and warnings as `tl.check` of tl 0.24.7: `check`,
     `check_with` and `Session` for several files sharing their globals and modules.
   - Modules of `require` are found like tl does with `SearchPath`, or by any `ModuleResolver`.
+  - `compile_checked` and `Session::generate` generate the same code as `tl gen` from the
+    checked tree: unused local types left out, macroexps expanded and compat-5.3 code added.
 - `patina`, a replacement for the `tl` command line with the same commands, options, output and
-  `tlconfig.lua` handling. `gen` (with `--gen-compat off`), `check` and `warnings` work, the
-  other commands report that they are not implemented yet.
+  `tlconfig.lua` handling. `gen`, `check` and `warnings` work, the other commands report that
+  they are not implemented yet.
 - The crate version is the version of tl it reproduces.

@@ -679,6 +679,7 @@ impl Checker<'_> {
         };
         let rets =
             self.type_check_funcall_delta(&mut fsite, ftype, b, argdelta + base_nargs as i64)?;
+        self.last_expansion = None;
         if matches!(self.types[rets].kind, TypeKind::Invalid) {
             return Ok(rets);
         }

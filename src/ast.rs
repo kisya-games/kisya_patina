@@ -144,9 +144,9 @@ pub enum Kind {
     /// Operator application, including calls and indexing.
     Op { op: Operator, e1: Box<Node>, e2: Option<Box<Node>> },
     /// Right side of an `is` or `as` operator.
-    Cast { casttype: TypeId, check: CastType },
+    Cast { casttype: TypeId },
     /// Value emitted for a type declaration.
-    Newtype { newtype: TypeId, emit: Newtype },
+    Newtype { newtype: TypeId },
     /// Variable of a `local` or `global` declaration.
     DeclVar { name: String, attribute: Option<String> },
     /// Function argument, `...` for varargs.
@@ -247,37 +247,6 @@ impl Operator {
     /// Binary operator that binds like a suffix: `.`, `:`, `@funcall`,
     /// `@index`.
     pub const fn suffix(op: &'static str) -> Self { Self { op, arity: 2, prec: 100 } }
-}
-
-/// Lua-level check emitted for the type on the right of `is`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CastType {
-    /// `math.type(x) == "integer"`
-    Integer,
-    /// `x == nil`
-    Nil,
-    /// `type(x) == "<name>"`
-    Lua(&'static str),
-}
-
-/// Lua value a type declaration compiles to.
-#[derive(Debug, Clone)]
-pub enum Newtype {
-    /// Record or interface with its nested record declarations.
-    Record(Vec<RecordField>),
-    /// Alias to another type, emitted as its dotted name.
-    Nominal(Vec<String>),
-    /// Anything else, emitted as `{}`.
-    Empty,
-}
-
-/// Nested record declaration inside a record.
-#[derive(Debug, Clone)]
-pub struct RecordField {
-    /// Field name.
-    pub name: String,
-    /// Nested records of the field's record.
-    pub fields: Vec<RecordField>,
 }
 
 impl Node {

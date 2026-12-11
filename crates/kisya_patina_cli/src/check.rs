@@ -1,16 +1,32 @@
-//! `patina check`, like `tl check`.
+//! `patina check` and `patina gen`, like `tl check` and `tl gen`.
 
 use std::{
     path::{Component, Path, PathBuf},
     process::ExitCode,
 };
 
-use kisya_patina::{CheckOptions, CheckReport, Diagnostic, SearchPath, Session, Target};
+use kisya_patina::{
+    CheckOptions, CheckReport, Diagnostic, GenCompat, GenOptions, SearchPath, Session, Target,
+};
 
-use crate::{Fatal, Settings, config::Compat, output_filename, read_input};
+use crate::{Fatal, Settings, config::Compat, output_filename, read_input, write_out};
 
-/// Type checks `files` in one environment and reports every loaded file.
-pub fn check_command(settings: &Settings, files: &[String]) -> Result<ExitCode, Fatal> {
+/// Module search path of the settings, like `package.path` with the
+/// `include_dir`s of `tl`.
+fn search_path(settings: &Settings) -> SearchPath {
+    let mut search = SearchPath::from_env();
+    for dir in &settings.config.include_dir {
+        search = search.with_include_dir(dir);
+    }
+    search
+}
+
+/// Environment for `files`, like `setup_env`.
+fn session<'r>(
+    settings: &Settings,
+    files: &[String],
+    search: &'r SearchPath,
+) -> Result<Session<'r>, Fatal> {
     if files.first().is_some_and(|f| f.ends_with(".lua")) {
         return Err(Fatal::Todo("checking Lua files (lax mode)"));
     }
@@ -19,38 +35,25 @@ pub fn check_command(settings: &Settings, files: &[String]) -> Result<ExitCode, 
             "gen-compat must be explicitly 'off' when gen-target is '5.4'".to_string(),
         ));
     }
-    let mut search = SearchPath::from_env();
-    for dir in &settings.config.include_dir {
-        search = search.with_include_dir(dir);
-    }
     let options = CheckOptions {
         target: settings.target,
         feat_arity: settings.config.feat_arity.as_deref() != Some("off"),
+        gen_compat: match settings.compat {
+            Compat::Off => GenCompat::Off,
+            Compat::Optional => GenCompat::Optional,
+            Compat::Required => GenCompat::Required,
+        },
     };
-    let mut session = Session::new(&options, &search)?;
-    let mut reports = Vec::new();
-    if let Some(def) = &settings.config.global_env_def {
-        match session.predefine(def)? {
-            Some(r) => reports.extend(r),
-            None => {
-                return Err(Fatal::Message(format!("Error: could not predefine module '{def}'")));
-            },
-        }
-    }
-    for file in files {
-        if file != "-" && session.loaded_files().any(|f| normalize(f) == normalize(file)) {
-            continue;
-        }
-        let (name, source) = read_input(file)?;
-        let module = if file == "-" {
-            "stdin".to_string()
-        } else {
-            filename_to_module_name(file, search.path())
-        };
-        reports.extend(session.check_as(&source, &name, Some(&module))?);
-    }
+    Ok(Session::new(&options, search)?)
+}
 
-    let ok = report_all(settings, &mut reports);
+/// Type checks `files` in one environment and reports every loaded file.
+pub fn check_command(settings: &Settings, files: &[String]) -> Result<ExitCode, Fatal> {
+    let search = search_path(settings);
+    let mut session = session(settings, files, &search)?;
+    let (mut reports, _) = load_files(settings, &mut session, files, &search)?;
+
+    let ok = report_all(settings, &mut reports, false);
     if ok && !settings.quiet && files.len() == 1 {
         let file = &files[0];
         let output = output_filename(file).unwrap_or_default();
@@ -69,13 +72,83 @@ pub fn check_command(settings: &Settings, files: &[String]) -> Result<ExitCode, 
     Ok(if ok { ExitCode::SUCCESS } else { ExitCode::FAILURE })
 }
 
-/// Prints the diagnostics of every file, like `report_all_errors`; `false`
-/// when there are errors.
-fn report_all(settings: &Settings, reports: &mut [CheckReport]) -> bool {
+/// Type checks and writes Lua code for `files`, like `tl gen`: type errors
+/// only fail the command with `--check`.
+pub fn gen_command(
+    settings: &Settings,
+    files: &[String],
+    check: bool,
+    keep_hashbang: bool,
+    output: Option<&str>,
+) -> Result<ExitCode, Fatal> {
+    if output.is_some() && files.len() != 1 {
+        return Err(Fatal::OutputForMany);
+    }
+    let search = search_path(settings);
+    let mut session = session(settings, files, &search)?;
+    let (mut reports, names) = load_files(settings, &mut session, files, &search)?;
+    let options = GenOptions { target: settings.target, keep_hashbang };
+    for (file, name) in files.iter().zip(&names) {
+        let syntax = reports.iter().any(|r| &r.filename == name && !r.syntax_errors.is_empty());
+        if syntax {
+            continue;
+        }
+        let code = session.generate(name, &options)?;
+        if let Some(out) = output.map(str::to_string).or_else(|| output_filename(file)) {
+            write_out(settings, &out, code)?;
+        }
+    }
+    let ok = report_all(settings, &mut reports, !check);
+    Ok(if ok { ExitCode::SUCCESS } else { ExitCode::FAILURE })
+}
+
+/// Checks `files` after the module of `global_env_def`, returning the
+/// reports of every loaded file and the name each input was checked as.
+fn load_files(
+    settings: &Settings,
+    session: &mut Session,
+    files: &[String],
+    search: &SearchPath,
+) -> Result<(Vec<CheckReport>, Vec<String>), Fatal> {
+    let mut reports = Vec::new();
+    let mut names = Vec::new();
+    if let Some(def) = &settings.config.global_env_def {
+        match session.predefine(def)? {
+            Some(r) => reports.extend(r),
+            None => {
+                return Err(Fatal::Message(format!("Error: could not predefine module '{def}'")));
+            },
+        }
+    }
+    for file in files {
+        if file != "-"
+            && let Some(loaded) = session.loaded_files().find(|f| normalize(f) == normalize(file))
+        {
+            names.push(loaded.to_string());
+            continue;
+        }
+        let (name, source) = read_input(file)?;
+        let module = if file == "-" {
+            "stdin".to_string()
+        } else {
+            filename_to_module_name(file, search.path())
+        };
+        reports.extend(session.check_as(&source, &name, Some(&module))?);
+        names.push(name);
+    }
+    Ok((reports, names))
+}
+
+/// Prints the diagnostics of every file, only syntax errors when
+/// `syntax_only`, like `report_all_errors`; `false` when there are errors.
+fn report_all(settings: &Settings, reports: &mut [CheckReport], syntax_only: bool) -> bool {
     let mut ok = true;
     for report in reports {
         if report_errors("syntax error", &report.filename, &report.syntax_errors) {
             ok = false;
+            continue;
+        }
+        if syntax_only {
             continue;
         }
         filter_warnings(settings, report);

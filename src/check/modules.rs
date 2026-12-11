@@ -160,8 +160,8 @@ impl Checker<'_> {
         self.types.files.push(filename.to_string());
         let file = FileId::Module(u16::try_from(self.types.files.len() - 1).unwrap_or(u16::MAX));
         let saved_file = std::mem::replace(&mut self.types.current_file, file);
-        let mut ast = match crate::parse_into(source, &mut self.types) {
-            Ok((ast, _)) => ast,
+        let (mut ast, hashbang) = match crate::parse_into(source, &mut self.types) {
+            Ok((ast, hashbang)) => (ast, hashbang),
             Err(Error::Syntax { line, column }) => {
                 let t = self.types.add(Where::new(1, 1), TypeKind::Boolean);
                 self.types.current_file = saved_file;
@@ -178,6 +178,11 @@ impl Checker<'_> {
                     errors: Vec::new(),
                     warnings: Vec::new(),
                 });
+                self.files.push(super::CheckedFile {
+                    ast: None,
+                    hashbang: None,
+                    elided: Default::default(),
+                });
                 return Ok(t);
             },
             Err(e) => {
@@ -193,11 +198,15 @@ impl Checker<'_> {
         let saved_filename = std::mem::replace(&mut self.filename, filename.to_string());
         let saved_module_type = self.module_type.take();
         let saved_elided = std::mem::take(&mut self.elided);
+        let saved_compat = std::mem::take(&mut self.needs_compat);
         let result = self.check_file(&mut ast);
         let module_type = match self.module_type.take() {
             Some(t) => t,
             None => self.types.add(ast.w(), TypeKind::Boolean),
         };
+        let elided = std::mem::replace(&mut self.elided, saved_elided);
+        let needs_compat = std::mem::replace(&mut self.needs_compat, saved_compat);
+        let mut checked = None;
         if result.is_ok() {
             let errors = std::mem::take(&mut self.errors)
                 .into_iter()
@@ -215,6 +224,7 @@ impl Checker<'_> {
                 errors,
                 warnings,
             });
+            checked = Some(ast);
         }
         let globals = std::mem::take(&mut self.st[0].vars);
         self.st = saved_st;
@@ -223,9 +233,81 @@ impl Checker<'_> {
         self.warnings = saved_warnings;
         self.filename = saved_filename;
         self.module_type = saved_module_type;
-        self.elided = saved_elided;
         self.types.current_file = saved_file;
         result?;
+        if let Some(mut ast) = checked {
+            self.add_compat_entries(&mut ast, &needs_compat)?;
+            self.files.push(super::CheckedFile {
+                ast: Some(ast),
+                hashbang,
+                elided: elided.iter().map(|w| (w.y, w.x)).collect(),
+            });
+        }
         Ok(module_type)
     }
 }
+
+impl Checker<'_> {
+    /// Puts the declarations of the compat-5.3 names `used` at the start of
+    /// `program`, like `add_compat_entries`.
+    pub fn add_compat_entries(
+        &mut self,
+        program: &mut crate::ast::Node,
+        used: &std::collections::BTreeSet<String>,
+    ) -> Result<(), Error> {
+        if self.gen_compat == super::GenCompat::Off || used.is_empty() {
+            return Ok(());
+        }
+        let req = |m: &str| match self.gen_compat {
+            super::GenCompat::Optional => format!("pcall(require, '{m}')"),
+            _ => format!("true, require('{m}')"),
+        };
+        let mut code: Vec<String> = Vec::new();
+        let mut compat_loaded = false;
+        for name in used {
+            match name.as_str() {
+                "table.unpack" => code.push("local _tl_table_unpack = unpack or table.unpack".into()),
+                "table.pack" => code.push(
+                    "local _tl_table_pack = table.pack or function(...) return { n = select(\"#\", ...), ... } end".into(),
+                ),
+                "bit32" => code.push(format!(
+                    "local bit32 = bit32; if not bit32 then local p, m = {}; if p then bit32 = m end end",
+                    req("bit32")
+                )),
+                "mt" => code.push(
+                    MT_CODE.into(),
+                ),
+                "math.maxinteger" => code.push("local _tl_math_maxinteger = math.maxinteger or math.pow(2,53)".into()),
+                "math.mininteger" => code.push("local _tl_math_mininteger = math.mininteger or -math.pow(2,53) - 1".into()),
+                "type" => code.push("local type = type".into()),
+                _ => {
+                    if !compat_loaded {
+                        code.push(format!(
+                            "local _tl_compat; if (tonumber((_VERSION or ''):match('[%d.]*$')) or 0) < 5.3 then local p, m = {}; if p then _tl_compat = m end end",
+                            req("compat53.module")
+                        ));
+                        compat_loaded = true;
+                    }
+                    code.push(format!("local {name} = _tl_compat and _tl_compat.{name} or {name}"));
+                },
+            }
+        }
+        let mut statements = Vec::new();
+        for text in code {
+            let (snippet, _) = crate::parse_into(&text, &mut self.types)?;
+            if let crate::ast::Kind::Statements(items) = snippet.kind.clone() {
+                statements.extend(items);
+            }
+        }
+        if let crate::ast::Kind::Statements(items) = &mut program.kind {
+            items.splice(0..0, statements);
+        }
+        program.y = 1;
+        Ok(())
+    }
+}
+
+/// Code `tl` adds for `_tl_mt`, with the `)` it lacks, which the parser of
+/// `tl` recovers from.
+const MT_CODE: &str =
+    "local _tl_mt = function(m, s, a, b) return (getmetatable(s == 1 and a or b)[m](a, b)) end";

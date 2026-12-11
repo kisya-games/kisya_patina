@@ -1,7 +1,10 @@
+use std::collections::HashSet;
+
 use crate::{
-    ast::{CastType, FunctionDef, Kind, Newtype, Node, RecordField, TableKey},
+    ast::{FunctionDef, Kind, Node, TableKey},
     error::Error,
     stack,
+    types::{TypeId, TypeKind, Types},
 };
 
 /// Lua version the generated code targets.
@@ -83,6 +86,8 @@ struct Out {
 }
 
 struct Generator<'h> {
+    types: &'h Types,
+    elided: &'h HashSet<(i64, i64)>,
     target: Target,
     indent: i64,
     save_indent: Vec<i64>,
@@ -92,9 +97,25 @@ struct Generator<'h> {
 
 /// Generates Lua code out of a tree, matching `tl.pretty_print_ast` byte for
 /// byte.
-pub fn generate(ast: &Node, target: Target, hashbang: Option<&str>) -> Result<String, Error> {
-    let mut generator =
-        Generator { target, indent: 0, save_indent: Vec::new(), err: None, hashbang };
+///
+/// Types decide how casts and type declarations print; the declarations
+/// whose variable is at a position of `elided` are left out.
+pub fn generate(
+    ast: &Node,
+    types: &Types,
+    elided: &HashSet<(i64, i64)>,
+    target: Target,
+    hashbang: Option<&str>,
+) -> Result<String, Error> {
+    let mut generator = Generator {
+        types,
+        elided,
+        target,
+        indent: 0,
+        save_indent: Vec::new(),
+        err: None,
+        hashbang,
+    };
     let out = generator.node(ast)?;
     if let Some(err) = generator.err {
         return Err(err);
@@ -276,6 +297,9 @@ impl Generator<'_> {
                     out.add_child(exps, Some(" "), None);
                 },
                 Kind::LocalType { var, value } => {
+                    if self.elided.contains(&(var.y, var.x)) {
+                        return Ok(out);
+                    }
                     let var = self.node(var)?;
                     let value = self.node(value)?;
                     out.push("local");
@@ -548,13 +572,16 @@ impl Generator<'_> {
                             out.push("]");
                         },
                         "as" => out.add_child(c1, Some(""), indent),
-                        "is" => match e2.as_deref().map(|e| &e.kind) {
-                            Some(Kind::Cast { check: CastType::Integer, .. }) => {
+                        "is" => match e2.as_deref().map(|e| &e.kind).map(|k| match k {
+                            Kind::Cast { casttype } => self.types[*casttype].kind.typename(),
+                            _ => "",
+                        }) {
+                            Some("integer") => {
                                 out.push("math.type(");
                                 out.add_child(c1, Some(""), indent);
                                 out.push(") == \"integer\"");
                             },
-                            Some(Kind::Cast { check: CastType::Nil, .. }) => {
+                            Some("nil") => {
                                 out.add_child(c1, Some(""), indent);
                                 out.push(" == nil");
                             },
@@ -600,18 +627,22 @@ impl Generator<'_> {
                         },
                     }
                 },
-                Kind::Cast { check, .. } => {
-                    out.push(match check {
-                        CastType::Integer => "number",
-                        CastType::Nil => "nil",
-                        CastType::Lua(name) => name,
-                    });
+                Kind::Cast { casttype } => {
+                    out = Out::new(self.types[*casttype].w.y);
+                    out.push(lua_type(self.types, *casttype));
                 },
-                Kind::Newtype { emit, .. } => out.push(match emit {
-                    Newtype::Record(fields) => print_record_def(fields),
-                    Newtype::Nominal(names) => names.join("."),
-                    Newtype::Empty => "{}".to_string(),
-                }),
+                Kind::Newtype { newtype } => {
+                    if let TypeKind::Typedecl(decl) = &self.types[*newtype].kind {
+                        let text = match &self.types[decl.def].kind {
+                            TypeKind::Record(_) | TypeKind::Interface(_) => {
+                                print_record_def(self.types, decl.def)
+                            },
+                            TypeKind::Nominal(n) => n.names.join("."),
+                            _ => "{}".to_string(),
+                        };
+                        out.push(text);
+                    }
+                },
                 Kind::Token(_, tk) => match self.target {
                     Target::Lua51 if is_convertible_string(tk) => {
                         out.add_string(&convert_string_51(tk));
@@ -685,22 +716,55 @@ fn is_tight(op: &str, arity: u8) -> bool {
     }
 }
 
-fn print_record_def(fields: &[RecordField]) -> String {
+/// Lua value of a record type: its nested record declarations, like
+/// `print_record_def`.
+fn print_record_def(types: &Types, rec: TypeId) -> String {
     let mut out = String::from("{");
-    for (i, field) in fields.iter().enumerate() {
-        if i > 0 {
-            out.push(',');
+    let mut i = 0;
+    if let Some(r) = types[rec].kind.record_like() {
+        for name in r.field_order() {
+            let TypeKind::Typedecl(decl) = &types[r.fields[&name]].kind else { continue };
+            let def = match &types[decl.def].kind {
+                TypeKind::Generic { t, .. } => *t,
+                _ => decl.def,
+            };
+            if !matches!(types[def].kind, TypeKind::Record(_)) {
+                continue;
+            }
+            if i > 0 {
+                out.push(',');
+            }
+            i += 1;
+            out.push(' ');
+            out.push_str(&name);
+            out.push_str(" = ");
+            out.push_str(&print_record_def(types, def));
         }
-        out.push(' ');
-        out.push_str(&field.name);
-        out.push_str(" = ");
-        out.push_str(&print_record_def(&field.fields));
     }
-    if !fields.is_empty() {
+    if i > 0 {
         out.push(' ');
     }
     out.push('}');
     out
+}
+
+/// Name `type()` gives the values of `t`, as `tl.generate` prints the type
+/// of an `is`.
+fn lua_type(types: &Types, t: TypeId) -> &'static str {
+    let r = match &types[t].kind {
+        TypeKind::Nominal(n) => n.resolved.unwrap_or(t),
+        _ => t,
+    };
+    match &types[r].kind {
+        TypeKind::Function(_) => "function",
+        TypeKind::Enum { .. } | TypeKind::String { .. } => "string",
+        TypeKind::Boolean => "boolean",
+        TypeKind::Nil => "nil",
+        TypeKind::Number | TypeKind::Integer => "number",
+        TypeKind::Thread => "thread",
+        TypeKind::Record(rec) | TypeKind::Interface(rec) if rec.is_userdata => "userdata",
+        _ => "table",
+    }
 }
 
 fn is_convertible_string(tk: &str) -> bool {

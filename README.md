@@ -25,20 +25,22 @@ It comes in two parts:
 
 ## Usage
 
-As a library:
+As a library, type checking and generating like `tl gen`:
 
 ```rust
-use kisya_patina::{GenOptions, Target};
+use kisya_patina::{CheckOptions, GenCompat, Target};
 
-let options = GenOptions { target: Target::Lua54, ..GenOptions::default() };
-let lua = kisya_patina::compile("local x: integer = 1", &options)?;
+let options = CheckOptions { target: Target::Lua54, gen_compat: GenCompat::Off, ..CheckOptions::default() };
+let (lua, report) = kisya_patina::compile_checked("local x: integer = 1", "main.tl", &options)?;
 ```
+
+or only translating, like `tl.pretty_print_ast(tl.parse(...))`, with `kisya_patina::compile`.
 
 As a binary, with the same commands and options as `tl`:
 
 ```sh
 cargo install kisya_patina_cli
-patina gen --gen-compat off script.tl
+patina gen script.tl
 ```
 
 ## Versions
@@ -56,27 +58,28 @@ Compared to `tl` of the same version.
 |----|--------------|--------|
 | `tl.parse` | `parse` | yes for valid programs (the whole `tl` test suite and `tl.tl`), including types and positions, which match the tree of `tl.parse`; 5 invalid programs of the `tl` test suite are still accepted, e.g. unknown `<attributes>` or keywords used as names |
 | `tl.generate`, `tl.pretty_print_ast` | `Program::generate`, `compile` | yes, default mode only (no `preserve_indent = false` fast mode) |
+| `tl.gen`, generating a checked tree | `compile_checked`, `Session::generate` | yes: the same code as `tl gen` on every program of the `tl` test suite and on `tl.tl`, for Lua 5.1 and 5.4: unused local types left out, macroexps expanded, compat-5.3 code |
 | syntax error messages | `Error::Syntax` | no: position only, messages differ from `tl` |
-| compat53 insertion (`gen_compat`) | | TODO: needs resolution of global names |
-| `tl.check`, type errors and warnings | `check`, `check_with`, `Session` | yes: the same errors and warnings as `tl` on every program of the `tl` test suite and on `tl.tl`; modules of `require` are found like `tl` does (`SearchPath`) or by any `ModuleResolver`; TODO: lax mode (`.lua` files), and the tree rewrites that only change generated code (macroexp expansion, compat-5.3 names, `is` on unions, eliding unused local types) |
-| `tl.process`, `tl.load` | | TODO: type checker |
-| `tl.get_types`, `tl.symbols_in_scope` | | TODO: type checker |
+| `tl.check`, type errors and warnings | `check`, `check_with`, `Session` | yes: the same errors and warnings as `tl` on every program of the `tl` test suite and on `tl.tl`; modules of `require` are found like `tl` does (`SearchPath`) or by any `ModuleResolver`; TODO: lax mode (`.lua` files) |
+| `tl.process` | `Session::check`, `Session::generate` | yes |
+| `tl.load` | | TODO: needs a Lua VM, which the library does not embed |
+| `tl.get_types`, `tl.symbols_in_scope` | | TODO: type reports |
 
 ### Command line
 
 | tl | patina | Status |
 |----|--------|--------|
-| `tl gen` | `patina gen` | partial: only with `--gen-compat off`; TODO: `tl gen` also type checks, which drops unused `local type` and `local record` declarations from the output, so files declaring local types differ until the type checker exists |
+| `tl gen` | `patina gen` | yes, type checking first like `tl gen`; `.lua` inputs (lax mode) are TODO |
 | `gen -o`, `gen --keep-hashbang`, `-p`, `-q` | same | yes |
 | `--gen-target` | same | yes |
-| `--gen-compat optional`/`required` | same | TODO: compat53 insertion |
-| `gen --check` | same | TODO: type checker |
-| `tl check` | `patina check` | yes, same output, for what the type checker handles (see `tl.check` above); `.lua` inputs (lax mode) are TODO |
-| `tl types` | `patina types` | TODO: type checker |
+| `--gen-compat` | same | yes |
+| `gen --check` | same | yes |
+| `tl check` | `patina check` | yes, same output; `.lua` inputs (lax mode) are TODO |
+| `tl types` | `patina types` | TODO: type reports |
 | `tl warnings` | `patina warnings` | yes |
 | `tl run` | `patina run` | TODO |
 | `tlconfig.lua` | same | yes, executed with Lua 5.4 (only the binary embeds Lua, the library does not) |
-| `--global-env-def`, `-I`, `--feat-arity`, `--wdisable`, `--werror` | same | yes for `check`; no effect on `gen` |
+| `--global-env-def`, `-I`, `--feat-arity`, `--wdisable`, `--werror` | same | yes |
 | `--version` | same | yes, prints the `tl` version |
 
 ## Development

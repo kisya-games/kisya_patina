@@ -51,8 +51,8 @@ mod stack;
 mod types;
 
 pub use check::{
-    CheckOptions, CheckReport, Diagnostic, Module, ModuleResolver, SearchPath, Session, check,
-    check_with,
+    CheckOptions, CheckReport, Diagnostic, GenCompat, Module, ModuleResolver, SearchPath, Session,
+    check, check_with, compile_checked,
 };
 pub use error::Error;
 pub use generate::Target;
@@ -152,7 +152,7 @@ impl Program {
     /// ```
     pub fn generate(&self, options: &GenOptions) -> Result<String, Error> {
         let hashbang = self.hashbang.as_deref().filter(|_| options.keep_hashbang);
-        generate::generate(&self.ast, options.target, hashbang)
+        generate::generate(&self.ast, &self.types, &Default::default(), options.target, hashbang)
     }
 
     /// Text form of the syntax tree and its types, for tests against the

@@ -7,6 +7,7 @@
 mod calls;
 mod facts;
 mod functions;
+mod macroexp;
 mod modules;
 mod ops;
 mod relations;
@@ -25,7 +26,7 @@ use indexmap::{IndexMap, IndexSet};
 pub use modules::{Module, ModuleResolver, SearchPath};
 
 use crate::{
-    Error, Target,
+    Error, GenOptions, Target,
     ast::Node,
     types::{TypeId, TypeKind, Types, Where},
 };
@@ -39,10 +40,27 @@ pub struct CheckOptions {
     /// Whether calls must pass every non-optional argument, the
     /// `--feat-arity` option of `tl`.
     pub feat_arity: bool,
+    /// How code generated after the check uses compat-5.3, the
+    /// `--gen-compat` option of `tl`.
+    pub gen_compat: GenCompat,
 }
 
 impl Default for CheckOptions {
-    fn default() -> Self { Self { target: Target::default(), feat_arity: true } }
+    fn default() -> Self {
+        Self { target: Target::default(), feat_arity: true, gen_compat: GenCompat::default() }
+    }
+}
+
+/// Use of compat-5.3 by generated code, like `--gen-compat`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum GenCompat {
+    /// No compatibility code.
+    Off,
+    /// Loads compat-5.3 when it is installed, the default of `tl`.
+    #[default]
+    Optional,
+    /// Requires compat-5.3 on Lua versions older than 5.3.
+    Required,
 }
 
 /// Type error or warning, as `tl` reports them.
@@ -69,6 +87,33 @@ pub struct CheckReport {
     pub errors: Vec<Diagnostic>,
     /// Warnings, in the order `tl` produces them.
     pub warnings: Vec<Diagnostic>,
+}
+
+/// Type checks and generates Lua code, like `tl gen`: the code is generated
+/// even when there are type errors, which the report has.
+///
+/// ```
+/// use kisya_patina::{CheckOptions, GenCompat, Target, compile_checked};
+///
+/// let options =
+///     CheckOptions { target: Target::Lua54, gen_compat: GenCompat::Off, ..Default::default() };
+/// let source = "local type Id = integer\nlocal x: Id = 1\nprint(x)";
+/// let (lua, report) = compile_checked(source, "main.tl", &options)?;
+/// assert_eq!(lua, "\nlocal x = 1\nprint(x)");
+/// assert!(report.errors.is_empty());
+/// # Ok::<(), kisya_patina::Error>(())
+/// ```
+pub fn compile_checked(
+    source: &str,
+    filename: &str,
+    options: &CheckOptions,
+) -> Result<(String, CheckReport), Error> {
+    let search = SearchPath::default();
+    let mut session = Session::new(options, &search)?;
+    let mut reports = session.check(source, filename)?;
+    let gen_options = GenOptions { target: options.target, keep_hashbang: false };
+    let code = session.generate(filename, &gen_options)?;
+    Ok((code, reports.pop().ok_or(Error::Language)?))
 }
 
 /// Type checks Teal source, like `tl.check(tl.parse(source), filename)`.
@@ -129,6 +174,9 @@ impl<'r> Session<'r> {
     /// Environment with the standard library, finding modules with
     /// `resolver`.
     pub fn new(options: &CheckOptions, resolver: &'r dyn ModuleResolver) -> Result<Self, Error> {
+        if options.target == Target::Lua54 && options.gen_compat != GenCompat::Off {
+            return Err(Error::GenCompat54);
+        }
         let env = stdlib::env()?.clone();
         let mut c = Checker::new(env.types, env.vars, env.globals, "", options);
         c.fresh_ctr = env.fresh_ctr;
@@ -169,6 +217,23 @@ impl<'r> Session<'r> {
             (Some(_), _) => Ok(Some(self.checker.loaded[start..].to_vec())),
             (None, _) => Ok(None),
         }
+    }
+
+    /// Lua code of a checked file, like `tl.generate` of the tree `tl.check`
+    /// leaves: unused local types left out, macroexps expanded and
+    /// compatibility code added.
+    pub fn generate(&self, filename: &str, options: &GenOptions) -> Result<String, Error> {
+        let index = self.checker.loaded.iter().rposition(|r| r.filename == filename);
+        let Some(file) = index.and_then(|i| self.checker.files.get(i)) else {
+            return Err(Error::NotLoaded(filename.to_string()));
+        };
+        let Some(ast) = &file.ast else {
+            let first = self.checker.loaded[index.unwrap_or(0)].syntax_errors.first();
+            let (line, column) = first.map_or((1, 1), |d| (d.line as usize, d.column as usize));
+            return Err(Error::Syntax { line, column });
+        };
+        let hashbang = file.hashbang.as_deref().filter(|_| options.keep_hashbang);
+        crate::generate::generate(ast, &self.checker.types, &file.elided, options.target, hashbang)
     }
 
     /// Names of the files checked so far, in order.
@@ -327,6 +392,21 @@ struct Checker<'r> {
     elided: HashSet<Where>,
     /// Reports of the files checked, like `env.loaded_order`.
     loaded: Vec<CheckReport>,
+    /// Trees of the files checked, in the same order.
+    files: Vec<CheckedFile>,
+    /// Names compat-5.3 provides that the file uses, like `all_needs_compat`.
+    needs_compat: std::collections::BTreeSet<String>,
+    gen_compat: GenCompat,
+    /// Macroexp the last call used, with the position of the call and
+    /// whether it took its receiver as an argument.
+    last_expansion: Option<(Where, Box<Node>, bool)>,
+}
+
+/// Tree of a checked file, ready for code generation.
+struct CheckedFile {
+    ast: Option<Node>,
+    hashbang: Option<String>,
+    elided: HashSet<(i64, i64)>,
 }
 
 impl Checker<'_> {
@@ -356,6 +436,10 @@ impl Checker<'_> {
             none,
             elided: HashSet::new(),
             loaded: Vec::new(),
+            files: Vec::new(),
+            needs_compat: Default::default(),
+            gen_compat: options.gen_compat,
+            last_expansion: None,
         }
     }
 
@@ -654,6 +738,9 @@ impl Checker<'_> {
                 && let Some(lower) = self.real_var_from_lower_scope(i, name)
             {
                 real = lower;
+            }
+            if i == 0 && self.vars[id.0].needs_compat {
+                self.needs_compat.insert(name.to_string());
             }
             let real = &mut self.vars[real.0];
             match use_ {

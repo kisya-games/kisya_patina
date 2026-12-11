@@ -36,6 +36,12 @@ pub enum Error {
     /// Lua version string that is not one of `5.1`, `5.3`, `5.4`.
     #[error("unknown target '{0}'")]
     UnknownTarget(String),
+    /// `--gen-target 5.4` with compat-5.3 code, which `tl` refuses.
+    #[error("gen-compat must be explicitly 'off' when gen-target is '5.4'")]
+    GenCompat54,
+    /// File asked for that the session did not check.
+    #[error("{0} was not checked")]
+    NotLoaded(String),
     /// Operator the generator does not know.
     #[error("unknown node op {0}")]
     UnknownOperator(&'static str),

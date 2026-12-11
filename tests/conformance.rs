@@ -15,8 +15,8 @@ use full_moon::{
     visitors::Visitor,
 };
 use kisya_patina::{
-    CheckOptions, CheckReport, Error, GenOptions, SearchPath, Session, TEAL_VERSION, Target,
-    compile, parse,
+    CheckOptions, CheckReport, Error, GenCompat, GenOptions, SearchPath, Session, TEAL_VERSION,
+    Target, compile, parse,
 };
 use libtest_mimic::{Arguments, Failed, Trial};
 use mlua::{Function, Lua, Table};
@@ -85,6 +85,14 @@ fn main() -> ExitCode {
             Some(check_trial(name, &case.source, expected, &search))
         })
         .chain(std::iter::once(vendored_stdlib_trial(&teal_dir)))
+        .chain(cases.iter().filter_map(|case| {
+            let name = format!("gen/{}", case.name);
+            if args.is_filtered_out(&Trial::test(name.clone(), || Ok(()))) {
+                return None;
+            }
+            let expected = tl.tl_gen(&case.source, case.target)?;
+            Some(gen_trial(name, &case.source, case.target, expected, &search))
+        }))
         .collect();
     let trials = cases
         .into_iter()
@@ -155,6 +163,7 @@ struct Oracle {
     pretty_print_ast: Function,
     dump: Function,
     check: Function,
+    tl_gen: Function,
 }
 
 impl Oracle {
@@ -172,8 +181,23 @@ impl Oracle {
             check: lua
                 .load(include_str!("check.lua"))
                 .set_name("@check.lua")
-                .call(tl)
+                .call(tl.clone())
                 .expect("check.lua loads"),
+            tl_gen: lua
+                .load(include_str!("gen.lua"))
+                .set_name("@gen.lua")
+                .call(tl)
+                .expect("gen.lua loads"),
+        }
+    }
+
+    /// What `tl gen` writes for `target`, or `None` if `tl` does not parse
+    /// the source.
+    fn tl_gen(&self, source: &str, target: Target) -> Option<Result<String, Failed>> {
+        let compat = if target == Target::Lua54 { "off" } else { "optional" };
+        match self.tl_gen.call::<Option<String>>((source, target.as_str(), compat)) {
+            Ok(code) => code.map(Ok),
+            Err(_) => None,
         }
     }
 
@@ -499,4 +523,39 @@ fn vendored_stdlib_trial(teal_dir: &Path) -> Trial {
         }
         Ok(())
     })
+}
+
+/// Trial comparing what `patina gen` writes with what `tl gen` does, ignored
+/// when the checker does not handle the program yet.
+fn gen_trial(
+    name: String,
+    source: &str,
+    target: Target,
+    expected: Result<String, Failed>,
+    search: &SearchPath,
+) -> Trial {
+    let compat = if target == Target::Lua54 { GenCompat::Off } else { GenCompat::Optional };
+    let options = CheckOptions { target, gen_compat: compat, ..CheckOptions::default() };
+    let result = Session::new(&options, search).and_then(|mut s| {
+        s.check(source, "foo.tl")?;
+        s.generate("foo.tl", &GenOptions { target, keep_hashbang: false })
+    });
+    match result {
+        Err(Error::Unsupported { kind, .. }) => {
+            Trial::test(format!("{name} ({kind})"), || Ok(())).with_ignored_flag(true)
+        },
+        result => Trial::test(name, move || {
+            let expected = expected?;
+            let actual = result.map_err(|err| format!("patina fails: {err:?}"))?;
+            if actual == expected {
+                return Ok(());
+            }
+            let diff = TextDiff::from_lines(&expected, &actual);
+            Err(format!(
+                "output differs from tl gen (-tl +patina):\n{}",
+                diff.unified_diff().context_radius(3)
+            )
+            .into())
+        }),
+    }
 }
