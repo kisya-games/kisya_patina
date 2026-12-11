@@ -316,6 +316,7 @@ version = "0.24.7-dev"
 dependencies = [
  "cc",
  "full_moon",
+ "indexmap 2.14.2",
  "libtest-mimic",
  "mlua",
  "similar",

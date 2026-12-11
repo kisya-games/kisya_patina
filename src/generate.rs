@@ -1,5 +1,5 @@
 use crate::{
-    ast::{CastType, Kind, Newtype, Node, RecordField, TableKey},
+    ast::{CastType, FunctionDef, Kind, Newtype, Node, RecordField, TableKey},
     error::Error,
     stack,
 };
@@ -229,15 +229,20 @@ impl Generator<'_> {
                         }
                     }
                 },
-                Kind::LocalDeclaration { vars, exps } => {
+                Kind::LocalDeclaration { vars, exps, .. } => {
                     let exps = exps.as_deref().map(|e| self.node(e)).transpose()?;
                     out.push("local ");
+                    let vars = match &vars.kind {
+                        Kind::List(_, vars) => &vars[..],
+                        _ => &[],
+                    };
                     for (i, var) in vars.iter().enumerate() {
+                        let Kind::DeclVar { name, attribute } = &var.kind else { continue };
                         if i > 0 {
                             out.add_string(", ");
                         }
-                        out.add_string(&var.name);
-                        if let Some(attribute) = &var.attribute {
+                        out.add_string(name);
+                        if let Some(attribute) = attribute {
                             if self.target != Target::Lua54 && attribute == "close" {
                                 self.err = Some(Error::CloseAttribute);
                             }
@@ -254,7 +259,7 @@ impl Generator<'_> {
                         out.add_child(exps, Some(" "), None);
                     }
                 },
-                Kind::GlobalDeclaration { vars, exps } => {
+                Kind::GlobalDeclaration { vars, exps, .. } => {
                     let vars = self.node(vars)?;
                     let exps = exps.as_deref().map(|e| self.node(e)).transpose()?;
                     if let Some(exps) = exps {
@@ -295,11 +300,11 @@ impl Generator<'_> {
                     }
                     out.add_child(self.end(node, "end"), Some(" "), Some(self.indent));
                 },
-                Kind::IfBlock { first, exp, body } => {
+                Kind::IfBlock { n, exp, body } => {
                     self.increment_indent(node, Some(body));
                     let exp_out = exp.as_deref().map(|e| self.node(e)).transpose()?;
                     let body_out = self.node(body)?;
-                    out.push(match (first, exp) {
+                    out.push(match (*n == 1, exp) {
                         (true, _) => "if",
                         (false, None) => "else",
                         (false, Some(_)) => "elseif",
@@ -393,8 +398,8 @@ impl Generator<'_> {
                     out.push(label.as_str());
                     out.push("::");
                 },
-                Kind::LocalFunction { name, args, body }
-                | Kind::GlobalFunction { name, args, body } => {
+                Kind::LocalFunction { name, def: FunctionDef { args, body, .. } }
+                | Kind::GlobalFunction { name, def: FunctionDef { args, body, .. }, .. } => {
                     self.increment_indent(node, Some(body));
                     let name_out = self.node(name)?;
                     let args_out = self.node(args)?;
@@ -411,7 +416,12 @@ impl Generator<'_> {
                     self.decrement_indent(node, body);
                     out.add_child(self.end(node, "end"), Some(" "), Some(self.indent));
                 },
-                Kind::RecordFunction { owner, name, is_method, args, body } => {
+                Kind::RecordFunction {
+                    owner,
+                    name,
+                    is_method,
+                    def: FunctionDef { args, body, .. },
+                } => {
                     self.increment_indent(node, Some(body));
                     let owner_out = self.node(owner)?;
                     let name_out = self.node(name)?;
@@ -439,7 +449,7 @@ impl Generator<'_> {
                     self.decrement_indent(node, body);
                     out.add_child(self.end(node, "end"), Some(" "), Some(self.indent));
                 },
-                Kind::Function { args, body } => {
+                Kind::Function(FunctionDef { args, body, .. }) => {
                     self.increment_indent(node, Some(body));
                     let args_out = self.node(args)?;
                     let body_out = self.node(body)?;
@@ -450,7 +460,7 @@ impl Generator<'_> {
                     self.decrement_indent(node, body);
                     out.add_child(self.end(node, "end"), Some(" "), Some(self.indent));
                 },
-                Kind::List(items) => {
+                Kind::List(_, items) => {
                     let children = self.nodes(items)?;
                     let mut space = None;
                     for (i, child) in children.into_iter().enumerate() {
@@ -481,14 +491,14 @@ impl Generator<'_> {
                     self.decrement_indent(node, &items[0]);
                     out.add_child(self.end(node, "}"), Some(" "), Some(self.indent));
                 },
-                Kind::LiteralTableItem { key, value } => {
+                Kind::LiteralTableItem { key, value, .. } => {
                     let key_out = match key {
                         TableKey::Long(key) => Some(self.node(key)?),
                         _ => None,
                     };
                     let value_out = self.node(value)?;
                     match key {
-                        TableKey::Implicit => {},
+                        TableKey::Implicit(_) => {},
                         TableKey::Short(name) => {
                             out.add_child(Out::with(node.y, name), None, None);
                             out.push(" = ");
@@ -539,12 +549,12 @@ impl Generator<'_> {
                         },
                         "as" => out.add_child(c1, Some(""), indent),
                         "is" => match e2.as_deref().map(|e| &e.kind) {
-                            Some(Kind::CastType(CastType::Integer)) => {
+                            Some(Kind::Cast { check: CastType::Integer, .. }) => {
                                 out.push("math.type(");
                                 out.add_child(c1, Some(""), indent);
                                 out.push(") == \"integer\"");
                             },
-                            Some(Kind::CastType(CastType::Nil)) => {
+                            Some(Kind::Cast { check: CastType::Nil, .. }) => {
                                 out.add_child(c1, Some(""), indent);
                                 out.push(" == nil");
                             },
@@ -590,25 +600,26 @@ impl Generator<'_> {
                         },
                     }
                 },
-                Kind::CastType(cast) => {
-                    out.push(match cast {
+                Kind::Cast { check, .. } => {
+                    out.push(match check {
                         CastType::Integer => "number",
                         CastType::Nil => "nil",
                         CastType::Lua(name) => name,
                     });
                 },
-                Kind::Newtype(newtype) => out.push(match newtype {
+                Kind::Newtype { emit, .. } => out.push(match emit {
                     Newtype::Record(fields) => print_record_def(fields),
                     Newtype::Nominal(names) => names.join("."),
                     Newtype::Empty => "{}".to_string(),
                 }),
-                Kind::Exact(tk) => match self.target {
+                Kind::Token(_, tk) => match self.target {
                     Target::Lua51 if is_convertible_string(tk) => {
                         out.add_string(&convert_string_51(tk));
                     },
                     _ => out.add_string(tk),
                 },
-                Kind::Nothing => {},
+                Kind::DeclVar { name, .. } | Kind::Argument { name, .. } => out.add_string(name),
+                Kind::LocalMacroexp { .. } | Kind::Macroexp(_) | Kind::Pragma { .. } => {},
             }
             Ok(out)
         })
@@ -627,7 +638,7 @@ fn op_prec(node: &Node) -> Option<i64> {
 }
 
 fn is_longstring(node: &Node) -> bool {
-    matches!(&node.kind, Kind::Exact(tk) if tk.starts_with('['))
+    matches!(&node.kind, Kind::Token(_, tk) if tk.starts_with('['))
 }
 
 /// Follows `e1` down like `tl` does, through operators and parentheses.

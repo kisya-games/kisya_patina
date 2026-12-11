@@ -40,13 +40,20 @@
 //! parses.
 
 mod ast;
+mod check;
+mod dump;
 mod error;
 mod generate;
 mod lower;
 #[allow(dead_code, missing_docs, clippy::all, clippy::pedantic)]
 mod nodes;
 mod stack;
+mod types;
 
+pub use check::{
+    CheckOptions, CheckReport, Diagnostic, Module, ModuleResolver, SearchPath, Session, check,
+    check_with,
+};
 pub use error::Error;
 pub use generate::Target;
 use tree_sitter_language::LanguageFn;
@@ -115,6 +122,7 @@ pub struct GenOptions {
 /// ```
 pub struct Program {
     ast: ast::Node,
+    types: types::Types,
     hashbang: Option<String>,
 }
 
@@ -146,6 +154,11 @@ impl Program {
         let hashbang = self.hashbang.as_deref().filter(|_| options.keep_hashbang);
         generate::generate(&self.ast, options.target, hashbang)
     }
+
+    /// Text form of the syntax tree and its types, for tests against the
+    /// tree of `tl.parse`.
+    #[doc(hidden)]
+    pub fn dump(&self) -> String { dump::dump(&self.ast, &self.types) }
 }
 
 /// Parses Teal source, like `tl.parse`.
@@ -159,6 +172,16 @@ impl Program {
 /// assert_eq!(err, Error::Syntax { line: 2, column: 6 });
 /// ```
 pub fn parse(source: &str) -> Result<Program, Error> {
+    let mut types = types::Types::default();
+    let (ast, hashbang) = parse_into(source, &mut types)?;
+    Ok(Program { ast, types, hashbang })
+}
+
+/// Parses `source`, adding its types to `types`.
+fn parse_into(
+    source: &str,
+    types: &mut types::Types,
+) -> Result<(ast::Node, Option<String>), Error> {
     let mut parser = tree_sitter::Parser::new();
     parser.set_language(&LANGUAGE.into()).map_err(|_| Error::Language)?;
     let tree = parser.parse(source, None).ok_or(Error::Language)?;
@@ -168,10 +191,12 @@ pub fn parse(source: &str) -> Result<Program, Error> {
         let pos = node.start_position();
         return Err(Error::Syntax { line: pos.row + 1, column: pos.column + 1 });
     }
-    let ast = lower::Lowerer::new(source, root).program(root)?;
+    let lowerer = lower::Lowerer::new(source, root).with_types(std::mem::take(types));
+    let (ast, back) = lowerer.program(root);
+    *types = back;
     let hashbang =
         source.starts_with("#!").then(|| source.split('\n').next().unwrap_or_default().to_string());
-    Ok(Program { ast, hashbang })
+    Ok((ast?, hashbang))
 }
 
 /// Parses and generates in one go, without type checking.

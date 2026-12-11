@@ -40,6 +40,7 @@ rev    = "ac6b42ffb23d5d52b582c02508dd3524ac0ba3df"
 sha256 = "c7533f74677383c81a5e4f8f36cc956697ccafd4108c5cfa60713e941db4e386"
 
 [dependencies]
+indexmap             = { version = "2.14.2", default-features = false, features = ["std"] }
 stacker              = { version = "0.1.25", default-features = false }
 thiserror            = { workspace = true }
 tree-sitter          = { version = "0.26", default-features = false }

@@ -79,3 +79,13 @@ ci: fetch-teal grammar-check
     taplo fmt --check
     cargo clippy --workspace --all-targets -- -D warnings
     PATINA_REQUIRE_TEAL=1 cargo test --workspace
+
+# Extract the prelude and standard library definitions of the pinned tl into vendor/teal.
+stdlib: fetch-teal
+    #!/usr/bin/env bash
+    set -euo pipefail
+    tl="{{ teal_dir }}/tl-{{ teal_version }}"
+    for name in prelude stdlib; do
+        awk -v open="local $name = [=====[" 'p && $0 == "]=====]" {exit} p {print} $0 == open {p=1}' "$tl/tl.tl" > "vendor/teal/$name.d.tl"
+    done
+    cp "$tl/LICENSE" vendor/teal/LICENSE

@@ -14,7 +14,10 @@ use full_moon::{
     tokenizer::{StringLiteralQuoteType, Token, TokenType},
     visitors::Visitor,
 };
-use kisya_patina::{GenOptions, TEAL_VERSION, Target, compile};
+use kisya_patina::{
+    CheckOptions, CheckReport, Error, GenOptions, SearchPath, Session, TEAL_VERSION, Target,
+    compile, parse,
+};
 use libtest_mimic::{Arguments, Failed, Trial};
 use mlua::{Function, Lua, Table};
 use similar::TextDiff;
@@ -46,8 +49,44 @@ fn main() -> ExitCode {
 
     let lua = Lua::new();
     let tl = Oracle::load(&lua, &teal_dir);
+    let package: Table = lua.globals().get("package").expect("package exists");
+    let modules = write_modules();
+    let path = format!(
+        "{}/?.lua;{}",
+        modules.display(),
+        package.get::<String>("path").expect("package.path is a string")
+    );
+    package.set("path", path.as_str()).expect("package.path is settable");
+    let search = SearchPath::new(path);
 
-    let trials = corpus(&teal_dir)
+    let cases = corpus(&teal_dir);
+    let ast_trials: Vec<Trial> = cases
+        .iter()
+        .filter(|case| case.target == Target::Lua54)
+        .filter_map(|case| {
+            let name = format!("ast/{}", case.name);
+            if args.is_filtered_out(&Trial::test(name.clone(), || Ok(()))) {
+                return None;
+            }
+            let expected = tl.dump(&case.source)?;
+            let source = case.source.clone();
+            Some(Trial::test(name, move || check_ast(&source, expected?)))
+        })
+        .collect();
+    let check_trials: Vec<Trial> = cases
+        .iter()
+        .filter(|case| case.target == Target::Lua54)
+        .filter_map(|case| {
+            let name = format!("check/{}", case.name);
+            if args.is_filtered_out(&Trial::test(name.clone(), || Ok(()))) {
+                return None;
+            }
+            let expected = tl.check(&case.source)?;
+            Some(check_trial(name, &case.source, expected, &search))
+        })
+        .chain(std::iter::once(vendored_stdlib_trial(&teal_dir)))
+        .collect();
+    let trials = cases
         .into_iter()
         .filter(|case| !args.is_filtered_out(&Trial::test(case.name.clone(), || Ok(()))))
         .map(|case| match tl.generate(&case.source, case.target) {
@@ -59,6 +98,8 @@ fn main() -> ExitCode {
             })
             .with_ignored_flag(!case.strict),
         })
+        .chain(ast_trials)
+        .chain(check_trials)
         .collect();
     libtest_mimic::run(&args, trials).exit_code()
 }
@@ -83,6 +124,16 @@ fn check_rejected(source: &str, target: Target) -> Result<(), Failed> {
     }
 }
 
+fn check_ast(source: &str, expected: String) -> Result<(), Failed> {
+    let actual = parse(source).map_err(|err| format!("patina rejects it: {err:?}"))?.dump();
+    if actual == expected {
+        return Ok(());
+    }
+    let diff = TextDiff::from_lines(&expected, &actual);
+    Err(format!("tree differs from tl (-tl +patina):\n{}", diff.unified_diff().context_radius(4))
+        .into())
+}
+
 fn check(source: &str, target: Target, expected: &str) -> Result<(), Failed> {
     let options = GenOptions { target, ..GenOptions::default() };
     let actual = compile(source, &options).map_err(|err| {
@@ -102,6 +153,8 @@ fn check(source: &str, target: Target, expected: &str) -> Result<(), Failed> {
 struct Oracle {
     parse: Function,
     pretty_print_ast: Function,
+    dump: Function,
+    check: Function,
 }
 
 impl Oracle {
@@ -111,7 +164,35 @@ impl Oracle {
         Self {
             parse: tl.get("parse").expect("tl.parse exists"),
             pretty_print_ast: tl.get("pretty_print_ast").expect("tl.pretty_print_ast exists"),
+            dump: lua
+                .load(include_str!("dump.lua"))
+                .set_name("@dump.lua")
+                .call(())
+                .expect("dump.lua loads"),
+            check: lua
+                .load(include_str!("check.lua"))
+                .set_name("@check.lua")
+                .call(tl)
+                .expect("check.lua loads"),
         }
+    }
+
+    /// Type errors and warnings of `tl.check`, or `None` if `tl` does not
+    /// parse the source.
+    fn check(&self, source: &str) -> Option<Result<String, Failed>> {
+        match self.check.call::<Option<String>>(source) {
+            Ok(text) => text.map(Ok),
+            Err(err) => Some(Err(format!("check.lua failed: {err}").into())),
+        }
+    }
+
+    /// Text form of `tl.parse(source)`, or `None` if `tl` rejects the source.
+    fn dump(&self, source: &str) -> Option<Result<String, Failed>> {
+        let (ast, errs): (mlua::Value, Table) = self.parse.call((source, "corpus.tl")).ok()?;
+        if errs.raw_len() > 0 {
+            return None;
+        }
+        Some(self.dump.call(ast).map_err(|err| format!("dump.lua failed: {err}").into()))
     }
 
     /// `tl.pretty_print_ast(tl.parse(source), target)`, or `None` if `tl`
@@ -163,6 +244,29 @@ fn corpus(teal_dir: &Path) -> Vec<Case> {
 
 /// Programs that stress what the test suite of `tl` does not: deep nesting and
 /// escapes that only matter for Lua 5.1.
+/// Modules the `synthetic/require_*` cases require, written under `target`
+/// and searched first by both compilers.
+const MODULES: [(&str, &str); 6] = [
+    ("point.tl", "local record Point\n   x: number\nend\nreturn Point\n"),
+    (
+        "shapes.tl",
+        "local record shapes\n   record Circle\n      r: number\n   end\n   type Alias = Circle\nend\nreturn shapes\n",
+    ),
+    ("plain.lua", "return {}\n"),
+    ("cycle_a.tl", "local b = require(\"cycle_b\")\nreturn { b = b }\n"),
+    ("cycle_b.tl", "local a = require(\"cycle_a\")\nreturn { a = a }\n"),
+    ("broken.tl", "local x: integer = \"no\"\nglobal shared_value: string = \"s\"\nreturn x\n"),
+];
+
+fn write_modules() -> PathBuf {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/patina-modules");
+    fs::create_dir_all(&dir).expect("module directory is writable");
+    for (name, source) in MODULES {
+        fs::write(dir.join(name), source).expect("module file is writable");
+    }
+    dir
+}
+
 fn synthetic() -> Vec<Case> {
     let chain = |op: &str, n: usize| vec!["1"; n].join(op);
     let deep = [
@@ -257,6 +361,29 @@ fn synthetic() -> Vec<Case> {
         ("decimal_escape_too_large", "local s = \"\\300\""),
         ("newline_paren_in_declaration", "local a = f\n(g)"),
     ];
+    let requires = [
+        ("record", "local Point = require(\"point\")\nlocal p: Point = { x = \"a\" }\nprint(p)"),
+        ("type", "local type Point = require(\"point\")\nlocal p: Point = { x = 1 }\nprint(p.y)"),
+        (
+            "nested_type",
+            "local type Circle = require(\"shapes\").Circle\nlocal c: Circle = { r = true }\nprint(c)",
+        ),
+        ("nested_missing", "local type Square = require(\"shapes\").Square\nprint(1)"),
+        ("lua_module", "local p = require(\"plain\")\nprint(p)"),
+        ("not_found", "local m = require(\"no.such.module\")\nprint(m)"),
+        ("cycle", "local a = require(\"cycle_a\")\nprint(a)"),
+        (
+            "module_errors",
+            "local x = require(\"broken\")\nlocal s: integer = shared_value\nprint(x, s)",
+        ),
+        (
+            "twice",
+            "local a = require(\"point\")\nlocal b = require(\"point\")\nlocal p: a = {}\nlocal q: b = p\nprint(q)",
+        ),
+    ];
+    cases.extend(requires.into_iter().map(|(name, source)| {
+        Case::new(format!("synthetic/require_{name}"), source, Target::Lua54)
+    }));
     cases.extend(regressions.into_iter().map(|(name, source)| {
         Case::new(format!("synthetic/{name}"), source, Target::Lua54).strict()
     }));
@@ -300,4 +427,76 @@ fn collect_files(dir: &Path, ext: &str, files: &mut Vec<PathBuf>) {
             files.push(path);
         }
     }
+}
+
+/// Trial comparing the diagnostics of `check` with the ones of `tl.check`,
+/// ignored when the checker does not handle the program yet.
+fn check_trial(
+    name: String,
+    source: &str,
+    expected: Result<String, Failed>,
+    search: &SearchPath,
+) -> Trial {
+    let reports =
+        Session::new(&CheckOptions::default(), search).and_then(|mut s| s.check(source, "foo.tl"));
+    match reports {
+        Err(Error::Unsupported { kind, .. }) => {
+            Trial::test(format!("{name} ({kind})"), || Ok(())).with_ignored_flag(true)
+        },
+        result => Trial::test(name, move || {
+            let expected = expected?;
+            let actual = match result {
+                Ok(reports) => reports
+                    .iter()
+                    .map(check_text)
+                    .filter(|t| !t.is_empty())
+                    .collect::<Vec<_>>()
+                    .join("\n"),
+                Err(err) => return Err(format!("patina fails: {err:?}").into()),
+            };
+            if actual == expected {
+                return Ok(());
+            }
+            let diff = TextDiff::from_lines(&expected, &actual);
+            Err(format!(
+                "diagnostics differ from tl (-tl +patina):\n{}",
+                diff.unified_diff().context_radius(3)
+            )
+            .into())
+        }),
+    }
+}
+
+/// Diagnostics in the format of `tests/check.lua`.
+fn check_text(report: &CheckReport) -> String {
+    let name = &report.filename;
+    if !report.syntax_errors.is_empty() {
+        return format!("{name}: syntax error");
+    }
+    let errors =
+        report.errors.iter().map(|e| format!("{name}:{}:{}: {}", e.line, e.column, e.message));
+    let warnings = report.warnings.iter().map(|w| {
+        format!("{name}:{}:{}: [{}] {}", w.line, w.column, w.tag.unwrap_or_default(), w.message)
+    });
+    errors.chain(warnings).collect::<Vec<_>>().join("\n")
+}
+
+/// Trial checking that `vendor/teal` holds the prelude and standard library
+/// of the pinned `tl.tl`.
+fn vendored_stdlib_trial(teal_dir: &Path) -> Trial {
+    let tl_tl = fs::read_to_string(teal_dir.join("tl.tl")).expect("tl.tl is readable");
+    Trial::test("vendor/teal is up to date", move || {
+        let vendor = Path::new(env!("CARGO_MANIFEST_DIR")).join("vendor/teal");
+        for name in ["prelude", "stdlib"] {
+            let open = format!("local {name} = [=====[\n");
+            let start = tl_tl.find(&open).ok_or("no definition in tl.tl")? + open.len();
+            let len = tl_tl[start..].find("]=====]").ok_or("unterminated definition")?;
+            let file = vendor.join(format!("{name}.d.tl"));
+            let vendored = fs::read_to_string(&file).map_err(|e| e.to_string())?;
+            if vendored != tl_tl[start..start + len] {
+                return Err(format!("{} is out of date, run `just stdlib`", file.display()).into());
+            }
+        }
+        Ok(())
+    })
 }
