@@ -327,6 +327,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "kisya_patina_cli"
+version = "0.24.7"
+dependencies = [
+ "clap",
+ "kisya_patina",
+ "mlua",
+ "thiserror",
+]
+
+[[package]]
 name = "libc"
 version = "0.2.191"
 source = "registry+https://github.com/rust-lang/crates.io-index"

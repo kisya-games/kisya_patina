@@ -1,0 +1,21 @@
+[package]
+name                 = "kisya_patina_cli"
+description          = "Drop-in replacement for the tl command line, powered by kisya_patina"
+readme               = "../../README.md"
+version.workspace    = true
+authors.workspace    = true
+edition.workspace    = true
+license.workspace    = true
+repository.workspace = true
+keywords.workspace   = true
+categories.workspace = true
+
+[[bin]]
+name = "patina"
+path = "src/main.rs"
+
+[dependencies]
+clap         = { version = "4.6.10", features = ["derive"] }
+kisya_patina = { workspace = true }
+mlua         = { workspace = true }
+thiserror    = { workspace = true, features = ["std"] }
