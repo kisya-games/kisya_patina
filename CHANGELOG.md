@@ -25,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `tlconfig.lua` handling. `gen`, `check` and `warnings` work, the other commands report that
   they are not implemented yet.
 - `patina doc` and `kisya_patina_doc`: HTML documentation of Teal modules from `---` doc comments
-  in Markdown, with the checked types, links across modules, "Used by" lists and source pages.
+  in Markdown, with the checked types, links across modules, "Used by" lists and source pages,
+  members inherited from interfaces, implementors of interfaces, a rustdoc-style sidebar, an
+  "All items" page and search. Styled with the Ayu theme on Luxa CSS.
   `Session::outline` gives what the checked files export, for other documentation tools.
 - The crate version is the version of tl it reproduces.

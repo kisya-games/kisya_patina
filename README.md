@@ -86,7 +86,10 @@ Compared to `tl` of the same version: ✅ done, 🟡 partial, ⏳ not yet.
 
 `patina doc` type checks its files like `patina check` and writes HTML documentation into `doc/`
 (`-o` to change), like `cargo doc`. It documents what each module returns and declares globally,
-with the types the checker resolved, links between modules, and "Used by" lists:
+with the types the checker resolved, links between modules, and "Used by" lists. Records and
+interfaces also show what they inherit from the interfaces after `is`, and interfaces list their
+implementors. Pages have a rustdoc-style sidebar (the page and its sections, then its siblings),
+an "All items" page and a search box (`S` to focus):
 
 ```sh
 patina doc --title mygame --project-version 1.0.0 --index-page README.md src/*.tl types/*.d.tl
@@ -138,6 +141,8 @@ Environment variables of the conformance test:
   wrappers in `src/nodes.rs` (made with [type-sitter](https://github.com/Jakobeha/type-sitter))
   are generated from `grammar.js` by `just grammar` and committed, marked as generated in
   `.gitattributes`, so building the crate only needs a C compiler. CI checks they are up to date.
+- `crates/kisya_patina_doc/vendor/luxa`: [Luxa CSS](https://luxacss.com) 2.0.4 (MIT), the base
+  stylesheet of `patina doc` pages, as in the `luxacss` npm package.
 
 ## License
 

@@ -4,7 +4,7 @@
 //! are relative to the output directory, URLs inside ready HTML already
 //! start with the `root` of their page.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 
 use askama::Template;
 use kisya_patina::{Field, FieldKind, Item, ItemId, ItemKind, Outline, Piece, Record, Signature};
@@ -14,7 +14,9 @@ use crate::{
     markdown::{self, Links},
 };
 
+const LUXA_CSS: &str = include_str!("../vendor/luxa/luxa.css");
 const CSS: &str = include_str!("../static/patina.css");
+const JS: &str = include_str!("../static/patina.js");
 
 /// Parts shared by every page.
 struct Layout {
@@ -22,20 +24,30 @@ struct Layout {
     krate: String,
     version: String,
     root: &'static str,
-    sidebar: Vec<SideModule>,
+    side: Sidebar,
 }
 
-/// Module in the sidebar tree.
-struct SideModule {
-    name: String,
+/// Sidebar of a page, like the one of rustdoc: the page and its sections,
+/// then the page next to its siblings.
+#[derive(Default)]
+struct Sidebar {
+    location: Option<SideLink>,
+    blocks: Vec<SideBlock>,
+    parent: Option<SideLink>,
+    parent_blocks: Vec<SideBlock>,
+}
+
+/// Titled list of links in the sidebar.
+struct SideBlock {
+    title: String,
     href: String,
-    current: bool,
-    items: Vec<SideItem>,
+    links: Vec<SideLink>,
 }
 
-/// Type in the sidebar tree.
-struct SideItem {
+/// Link in the sidebar; `href` is ready to use on the page.
+struct SideLink {
     name: String,
+    kind: &'static str,
     href: String,
     current: bool,
 }
@@ -61,16 +73,19 @@ struct Group {
     items: Vec<ListItem>,
 }
 
-/// Fields, functions or metamethods.
+/// Fields, functions or metamethods, own or inherited `from` an interface.
 struct Section {
-    id: &'static str,
+    id: String,
     title: &'static str,
+    from: Option<Link>,
     members: Vec<Member>,
 }
 
 /// Field, function or global with its documentation.
 struct Member {
     id: String,
+    name: String,
+    kind: &'static str,
     sigs: Vec<String>,
     doc: String,
 }
@@ -81,6 +96,13 @@ struct IndexPage {
     layout: Layout,
     doc: String,
     modules: Vec<ListItem>,
+}
+
+#[derive(Template)]
+#[template(path = "all.html")]
+struct AllPage {
+    layout: Layout,
+    groups: Vec<Group>,
 }
 
 #[derive(Template)]
@@ -112,6 +134,7 @@ struct ItemPage {
     doc: String,
     groups: Vec<Group>,
     sections: Vec<Section>,
+    implementors: Vec<ListItem>,
     used_by: Vec<ListItem>,
 }
 
@@ -142,6 +165,7 @@ pub struct Site<'a> {
     links: Links,
     sources: HashMap<usize, String>,
     used_by: HashMap<ItemId, BTreeSet<User>>,
+    implementors: HashMap<ItemId, BTreeSet<ItemId>>,
 }
 
 impl<'a> Site<'a> {
@@ -192,6 +216,7 @@ impl<'a> Site<'a> {
             links: Links::default(),
             sources,
             used_by: HashMap::new(),
+            implementors: HashMap::new(),
         };
         site.assign_urls();
         site.find_uses();
@@ -237,6 +262,16 @@ impl<'a> Site<'a> {
                 }
             }
         }
+        for (index, item) in self.outline.items.iter().enumerate() {
+            let id = ItemId(index);
+            let Some(url) = self.item_urls.get(&id).cloned() else { continue };
+            for (_, fields) in self.inherited(id) {
+                for f in fields {
+                    let path = format!("{}.{}", item.path.join("."), f.name);
+                    self.links.add(path, format!("{url}#field.{}", f.name));
+                }
+            }
+        }
         for &i in &self.modules {
             let url = self.module_href(i);
             self.links.add(self.module_name(i), url.clone());
@@ -272,6 +307,9 @@ impl<'a> Site<'a> {
             add(user, &mut item.typeargs.iter());
             match &item.kind {
                 ItemKind::Record(r) | ItemKind::Interface(r) => {
+                    for to in r.interfaces.iter().filter_map(link_target) {
+                        self.implementors.entry(to).or_default().insert(ItemId(index));
+                    }
                     add(user, &mut r.array.iter().chain(&r.interfaces));
                     for f in r.fields.iter().chain(&r.metamethods) {
                         add(user, &mut f.signatures.iter());
@@ -304,8 +342,12 @@ impl<'a> Site<'a> {
     /// Every file of the documentation.
     pub fn render(self) -> BTreeMap<String, String> {
         let mut files = BTreeMap::new();
+        files.insert("static/luxa.css".to_string(), LUXA_CSS.to_string());
         files.insert("static/patina.css".to_string(), CSS.to_string());
+        files.insert("static/patina.js".to_string(), JS.to_string());
+        files.insert("static/search-index.js".to_string(), self.search_index());
         files.insert("index.html".to_string(), self.index_page());
+        files.insert("all.html".to_string(), self.all_page());
         for &i in &self.modules {
             files.insert(self.module_href(i), self.module_page(i));
             for (index, item) in self.outline.items.iter().enumerate() {
@@ -327,49 +369,136 @@ impl<'a> Site<'a> {
         self.sources.contains_key(&module).then(|| format!("{}#L{line}", self.source_href(module)))
     }
 
-    /// Layout of a page at `root`, in module `current_module` and about
-    /// `current_item`.
-    fn layout(
-        &self,
-        title: String,
-        root: &'static str,
-        current_module: Option<usize>,
-        current_item: Option<ItemId>,
-    ) -> Layout {
-        let sidebar = self
-            .modules
-            .iter()
-            .map(|&i| {
-                let mut items: Vec<SideItem> = self
-                    .outline
-                    .items
-                    .iter()
-                    .enumerate()
-                    .filter(|(index, item)| {
-                        item.module == i && self.outline.modules[i].root != Some(ItemId(*index))
-                    })
-                    .map(|(index, item)| SideItem {
-                        name: self.local_path(item),
-                        href: self.item_urls[&ItemId(index)].clone(),
-                        current: current_item == Some(ItemId(index)),
-                    })
-                    .collect();
-                items.sort_by(|a, b| a.name.cmp(&b.name));
-                SideModule {
-                    name: self.module_name(i),
-                    href: self.module_href(i),
-                    current: current_module == Some(i) && current_item.is_none(),
-                    items,
-                }
-            })
-            .collect();
+    /// Layout of a page at `root` with the sidebar `side`.
+    fn layout(&self, title: String, root: &'static str, side: Sidebar) -> Layout {
         Layout {
             title,
             krate: self.options.title.clone(),
             version: self.options.version.clone().unwrap_or_default(),
             root,
-            sidebar,
+            side,
         }
+    }
+
+    /// Link to the main page, as the parent of a module.
+    fn crate_link(&self, root: &str) -> SideLink {
+        SideLink {
+            name: self.options.title.clone(),
+            kind: "",
+            href: format!("{root}index.html"),
+            current: false,
+        }
+    }
+
+    /// Sidebar block of every module, `current` highlighted.
+    fn modules_block(&self, root: &str, current: Option<usize>) -> SideBlock {
+        let links = self
+            .modules
+            .iter()
+            .map(|&i| SideLink {
+                name: self.module_name(i),
+                kind: "mod",
+                href: format!("{root}{}", self.module_href(i)),
+                current: current == Some(i),
+            })
+            .collect();
+        SideBlock { title: "Modules".to_string(), href: format!("{root}index.html#modules"), links }
+    }
+
+    /// Sidebar blocks of the types of `module` by kind, `current`
+    /// highlighted.
+    fn module_items_blocks(
+        &self,
+        module: usize,
+        root: &str,
+        current: Option<ItemId>,
+    ) -> Vec<SideBlock> {
+        let mut groups: Vec<(u8, &str, Vec<SideLink>)> = Vec::new();
+        for (index, item) in self.outline.items.iter().enumerate() {
+            let id = ItemId(index);
+            if item.module != module || self.outline.modules[module].root == Some(id) {
+                continue;
+            }
+            let Some(url) = self.item_urls.get(&id) else { continue };
+            let (order, _, title) = kind_group(&item.kind);
+            let link = SideLink {
+                name: self.local_path(item),
+                kind: kind_class(&item.kind),
+                href: format!("{root}{url}"),
+                current: current == Some(id),
+            };
+            match groups.iter_mut().find(|g| g.0 == order) {
+                Some(g) => g.2.push(link),
+                None => groups.push((order, title, vec![link])),
+            }
+        }
+        groups.sort_by_key(|g| g.0);
+        let module_href = self.module_href(module);
+        groups
+            .into_iter()
+            .map(|(_, title, mut links)| {
+                links.sort_by(|a, b| a.name.cmp(&b.name));
+                SideBlock { title: title.to_string(), href: format!("{root}{module_href}"), links }
+            })
+            .collect()
+    }
+
+    /// Script with every documented name for the search box:
+    /// `[path, kind, href, summary]` rows.
+    fn search_index(&self) -> String {
+        let mut rows: Vec<[String; 4]> = Vec::new();
+        let plain = |doc: Option<&str>| {
+            doc.map(|d| markdown::plain(&markdown::summary(d))).unwrap_or_default()
+        };
+        let members = |rows: &mut Vec<[String; 4]>,
+                       path: &str,
+                       url: &str,
+                       fields: &mut dyn Iterator<Item = &Field>| {
+            for f in fields {
+                let kind = if f.kind == FieldKind::Value { "field" } else { "fn" };
+                let href = format!("{url}#field.{}", f.name);
+                rows.push([
+                    format!("{path}.{}", f.name),
+                    kind.into(),
+                    href,
+                    plain(f.doc.as_deref()),
+                ]);
+            }
+        };
+        for &i in &self.modules {
+            let m = &self.outline.modules[i];
+            let name = self.module_name(i);
+            let url = self.module_href(i);
+            rows.push([name.clone(), "mod".into(), url.clone(), plain(m.doc.as_deref())]);
+            for g in &m.globals {
+                let kind = if g.kind == FieldKind::Value { "field" } else { "fn" };
+                let href = format!("{url}#global.{}", g.name);
+                rows.push([g.name.clone(), kind.into(), href, plain(g.doc.as_deref())]);
+            }
+        }
+        for (index, item) in self.outline.items.iter().enumerate() {
+            let id = ItemId(index);
+            let Some(url) = self.item_urls.get(&id) else { continue };
+            let path = item.path.join(".");
+            let is_root = self.outline.modules[item.module].root == Some(id);
+            if !is_root {
+                let kind = kind_class(&item.kind);
+                rows.push([path.clone(), kind.into(), url.clone(), plain(item.doc.as_deref())]);
+            }
+            if let ItemKind::Record(r) | ItemKind::Interface(r) = &item.kind {
+                members(&mut rows, &path, url, &mut r.fields.iter().chain(&r.metamethods));
+                for (_, fields) in self.inherited(id) {
+                    members(&mut rows, &path, url, &mut fields.into_iter());
+                }
+            }
+        }
+        let mut out = String::from("window.PATINA_INDEX = [\n");
+        for row in rows {
+            let cells: Vec<String> = row.iter().map(|c| json_string(c)).collect();
+            out.push_str(&format!("[{}],\n", cells.join(",")));
+        }
+        out.push_str("];\n");
+        out
     }
 
     fn summary(&self, doc: Option<&str>, root: &str, scopes: &[String]) -> String {
@@ -396,9 +525,54 @@ impl<'a> Site<'a> {
                 }
             })
             .collect();
-        let layout = self.layout(self.options.title.clone(), "", None, None);
+        let side = Sidebar {
+            location: Some(SideLink { current: true, ..self.crate_link("") }),
+            blocks: vec![self.modules_block("", None)],
+            ..Sidebar::default()
+        };
+        let layout = self.layout(self.options.title.clone(), "", side);
         let doc = self.doc(self.options.doc.as_deref(), "", &[]);
         render_template(&IndexPage { layout, doc, modules })
+    }
+
+    /// Page listing every documented type by kind.
+    fn all_page(&self) -> String {
+        let mut groups: Vec<Group> = Vec::new();
+        let mut ids: Vec<ItemId> = (0..self.outline.items.len())
+            .map(ItemId)
+            .filter(|id| {
+                let item = &self.outline.items[id.0];
+                self.item_urls.contains_key(id)
+                    && self.outline.modules[item.module].root != Some(*id)
+            })
+            .collect();
+        ids.sort_by_key(|id| (self.outline.items[id.0].path.join("."), id.0));
+        for id in ids {
+            let item = &self.outline.items[id.0];
+            let row = ListItem { name: item.path.join("."), ..self.row(id, "", &[]) };
+            insert_row(&mut groups, &item.kind, row);
+        }
+        let blocks = groups
+            .iter()
+            .map(|g| SideBlock {
+                title: g.title.to_string(),
+                href: format!("#{}", g.id),
+                links: Vec::new(),
+            })
+            .collect();
+        let side = Sidebar {
+            location: Some(SideLink {
+                name: "All items".to_string(),
+                kind: "",
+                href: "all.html".to_string(),
+                current: true,
+            }),
+            blocks,
+            parent: Some(self.crate_link("")),
+            parent_blocks: vec![self.modules_block("", None)],
+        };
+        let layout = self.layout("All items".to_string(), "", side);
+        render_template(&AllPage { layout, groups })
     }
 
     /// Page of the module `i`: what it returns, its globals and local types.
@@ -426,7 +600,7 @@ impl<'a> Site<'a> {
         if !m.globals.is_empty() {
             let members =
                 m.globals.iter().map(|g| self.member(g, Owner::Global, root, &scopes)).collect();
-            sections.push(Section { id: "globals", title: "Globals", members });
+            sections.push(Section { id: "globals".into(), title: "Globals", from: None, members });
         }
         let mut groups: Vec<Group> = Vec::new();
         for &id in nested.iter().chain(&m.global_types) {
@@ -457,8 +631,21 @@ impl<'a> Site<'a> {
             }
         }
         let link = |j: usize| Link { name: self.module_name(j), href: self.module_href(j) };
+        let mut blocks = group_blocks(&groups, root);
+        blocks.extend(section_blocks(&sections));
+        let side = Sidebar {
+            location: Some(SideLink {
+                name: name.clone(),
+                kind: "mod",
+                href: format!("{root}{}", self.module_href(i)),
+                current: true,
+            }),
+            blocks,
+            parent: Some(self.crate_link(root)),
+            parent_blocks: vec![self.modules_block(root, Some(i))],
+        };
         let page = ModulePage {
-            layout: self.layout(name.clone(), root, Some(i), None),
+            layout: self.layout(name.clone(), root, side),
             src_file: m.filename.clone(),
             src_href: self.src_href(i, 1),
             decl,
@@ -473,16 +660,7 @@ impl<'a> Site<'a> {
     }
 
     fn push_row(&self, groups: &mut Vec<Group>, id: ItemId, root: &str, scopes: &[String]) {
-        let (order, gid, title) = kind_group(&self.outline.items[id.0].kind);
-        let row = self.row(id, root, scopes);
-        match groups.iter_mut().find(|g| g.id == gid) {
-            Some(g) => g.items.push(row),
-            None => {
-                let at =
-                    groups.iter().position(|g| group_order(g.id) > order).unwrap_or(groups.len());
-                groups.insert(at, Group { id: gid, title, items: vec![row] });
-            },
-        }
+        insert_row(groups, &self.outline.items[id.0].kind, self.row(id, root, scopes));
     }
 
     fn row(&self, id: ItemId, root: &str, scopes: &[String]) -> ListItem {
@@ -498,11 +676,7 @@ impl<'a> Site<'a> {
     fn item_page(&self, id: ItemId) -> String {
         let item = &self.outline.items[id.0];
         let root = "../";
-        let module_name = self.module_name(item.module);
-        let mut scopes = vec![module_name];
-        for n in 1..=item.path.len() {
-            scopes.push(item.path[..n].join("."));
-        }
+        let scopes = self.scopes(item);
         let mut path = Vec::new();
         for n in 1..item.path.len() {
             let href = self.links.resolve(&item.path[..n].join("."), &[]).unwrap_or_default();
@@ -515,13 +689,26 @@ impl<'a> Site<'a> {
                 self.push_row(&mut groups, t, root, &scopes);
             }
             sections = self.record_sections(item, r, root, &scopes);
+            sections.extend(self.inherited_sections(id, root));
         }
-        let used_by = self
+        let implementors: Vec<ListItem> = self
+            .implementors
+            .get(&id)
+            .into_iter()
+            .flatten()
+            .filter(|i| self.item_urls.contains_key(i))
+            .map(|&i| ListItem {
+                name: self.outline.items[i.0].path.join("."),
+                ..self.row(i, root, &self.scopes(&self.outline.items[i.0]))
+            })
+            .collect();
+        let is_implementor = |u: &User| matches!(u, User::Item(i) if self.implementors.get(&id).is_some_and(|s| s.contains(i)));
+        let used_by: Vec<ListItem> = self
             .used_by
             .get(&id)
             .into_iter()
             .flatten()
-            .filter(|&&u| self.documented.contains(&self.user_module(u)))
+            .filter(|&u| self.documented.contains(&self.user_module(*u)) && !is_implementor(u))
             .map(|&u| match u {
                 User::Item(user) => {
                     let it = &self.outline.items[user.0];
@@ -542,8 +729,38 @@ impl<'a> Site<'a> {
             })
             .collect();
         let title = item.path.join(".");
+        let mut blocks = group_blocks(&groups, root);
+        blocks.extend(section_blocks(&sections));
+        for (list, title, anchor) in
+            [(&implementors, "Implementors", "#implementors"), (&used_by, "Used by", "#used-by")]
+        {
+            if !list.is_empty() {
+                blocks.push(SideBlock {
+                    title: title.to_string(),
+                    href: anchor.to_string(),
+                    links: list_links(list, root),
+                });
+            }
+        }
+        let module_href = self.module_href(item.module);
+        let side = Sidebar {
+            location: Some(SideLink {
+                name: item.name.clone(),
+                kind: kind_class(&item.kind),
+                href: format!("{root}{}", self.item_urls[&id]),
+                current: true,
+            }),
+            blocks,
+            parent: Some(SideLink {
+                name: self.module_name(item.module),
+                kind: "mod",
+                href: format!("{root}{module_href}"),
+                current: false,
+            }),
+            parent_blocks: self.module_items_blocks(item.module, root, Some(id)),
+        };
         let page = ItemPage {
-            layout: self.layout(title, root, Some(item.module), Some(id)),
+            layout: self.layout(title, root, side),
             what: kind_label(&item.kind),
             kind: kind_class(&item.kind),
             path,
@@ -554,6 +771,7 @@ impl<'a> Site<'a> {
             doc: self.doc(item.doc.as_deref(), root, &scopes),
             groups,
             sections,
+            implementors,
             used_by,
         };
         render_template(&page)
@@ -561,8 +779,36 @@ impl<'a> Site<'a> {
 
     fn source_page(&self, i: usize, source: &str) -> String {
         let filename = self.outline.modules[i].filename.clone();
+        let root = "../";
+        let mut files: Vec<SideLink> = self
+            .modules
+            .iter()
+            .filter(|j| self.sources.contains_key(j))
+            .map(|&j| SideLink {
+                name: self.outline.modules[j].filename.clone(),
+                kind: "",
+                href: format!("{root}{}", self.source_href(j)),
+                current: j == i,
+            })
+            .collect();
+        files.sort_by(|a, b| a.name.cmp(&b.name));
+        let side = Sidebar {
+            location: Some(SideLink {
+                name: self.module_name(i),
+                kind: "mod",
+                href: format!("{root}{}", self.module_href(i)),
+                current: false,
+            }),
+            blocks: vec![SideBlock {
+                title: "Sources".to_string(),
+                href: String::new(),
+                links: files,
+            }],
+            parent: Some(self.crate_link(root)),
+            parent_blocks: vec![self.modules_block(root, Some(i))],
+        };
         let page = SourcePage {
-            layout: self.layout(filename.clone(), "../", Some(i), None),
+            layout: self.layout(filename.clone(), root, side),
             filename,
             lines: source.split('\n').map(|l| l.trim_end_matches('\r').to_string()).collect(),
         };
@@ -589,15 +835,99 @@ impl<'a> Site<'a> {
                 .map(|f| self.member(f, owner, root, scopes))
                 .collect();
             if !members.is_empty() {
-                sections.push(Section { id, title, members });
+                sections.push(Section { id: id.into(), title, from: None, members });
             }
         }
         if !r.metamethods.is_empty() {
             let members =
                 r.metamethods.iter().map(|f| self.member(f, Owner::Meta, root, scopes)).collect();
-            sections.push(Section { id: "metamethods", title: "Metamethods", members });
+            sections.push(Section {
+                id: "metamethods".into(),
+                title: "Metamethods",
+                from: None,
+                members,
+            });
         }
         sections
+    }
+
+    /// Names a doc comment of `item` can refer to without qualifying them.
+    fn scopes(&self, item: &Item) -> Vec<String> {
+        let mut scopes = vec![self.module_name(item.module)];
+        for n in 1..=item.path.len() {
+            scopes.push(item.path[..n].join("."));
+        }
+        scopes
+    }
+
+    /// Interfaces `id` inherits from, nearest first, with the fields and
+    /// metamethods each adds that `id` and nearer ones do not declare.
+    fn inherited(&self, id: ItemId) -> Vec<(ItemId, Vec<&'a Field>)> {
+        let outline: &'a Outline = self.outline;
+        let (ItemKind::Record(r) | ItemKind::Interface(r)) = &outline.items[id.0].kind else {
+            return Vec::new();
+        };
+        let mut seen: HashSet<&str> =
+            r.fields.iter().chain(&r.metamethods).map(|f| f.name.as_str()).collect();
+        let mut visited = HashSet::from([id]);
+        let mut queue: VecDeque<ItemId> = r.interfaces.iter().filter_map(link_target).collect();
+        let mut out = Vec::new();
+        while let Some(a) = queue.pop_front() {
+            if !visited.insert(a) {
+                continue;
+            }
+            let (ItemKind::Record(ar) | ItemKind::Interface(ar)) = &outline.items[a.0].kind else {
+                continue;
+            };
+            queue.extend(ar.interfaces.iter().filter_map(link_target));
+            let fields: Vec<&Field> = ar
+                .fields
+                .iter()
+                .chain(&ar.metamethods)
+                .filter(|f| seen.insert(f.name.as_str()))
+                .collect();
+            if !fields.is_empty() {
+                out.push((a, fields));
+            }
+        }
+        out
+    }
+
+    /// One section per interface `id` inherits from, as in "Inherited from
+    /// Actor", with what it adds.
+    fn inherited_sections(&self, id: ItemId, root: &str) -> Vec<Section> {
+        let item = &self.outline.items[id.0];
+        self.inherited(id)
+            .into_iter()
+            .map(|(a, fields)| {
+                let from = &self.outline.items[a.0];
+                let scopes = self.scopes(from);
+                let is_meta = |f: &Field| match &from.kind {
+                    ItemKind::Record(r) | ItemKind::Interface(r) => {
+                        r.metamethods.iter().any(|m| std::ptr::eq(m, f))
+                    },
+                    _ => false,
+                };
+                let members = fields
+                    .into_iter()
+                    .map(|f| {
+                        let owner =
+                            if is_meta(f) { Owner::Meta } else { Owner::Record(&item.name) };
+                        self.member(f, owner, root, &scopes)
+                    })
+                    .collect();
+                let path = from.path.join(".");
+                Section {
+                    id: format!("from.{path}"),
+                    title: "Inherited from",
+                    from: Some(Link {
+                        href: self.item_urls.get(&a).cloned().unwrap_or_default(),
+                        name: path,
+                    }),
+                    members,
+                }
+            })
+            .collect()
     }
 
     fn member(&self, f: &Field, owner: Owner, root: &str, scopes: &[String]) -> Member {
@@ -631,6 +961,8 @@ impl<'a> Site<'a> {
         let prefix = if matches!(owner, Owner::Global) { "global" } else { "field" };
         Member {
             id: format!("{prefix}.{}", f.name),
+            name: f.name.clone(),
+            kind: if f.kind == FieldKind::Value { "field" } else { "fn" },
             sigs,
             doc: self.doc(f.doc.as_deref(), root, scopes),
         }
@@ -742,6 +1074,93 @@ fn highlight(text: &str) -> String {
         }
     }
     flush(&mut word, &mut out);
+    out
+}
+
+/// Type an interface signature like `Actor` or `Box<T>` names.
+fn link_target(sig: &Signature) -> Option<ItemId> {
+    sig.0.iter().find_map(|p| match p {
+        Piece::Link(_, id) => Some(*id),
+        Piece::Text(_) => None,
+    })
+}
+
+/// Adds `row` to the group of `kind`, keeping the groups in kind order.
+fn insert_row(groups: &mut Vec<Group>, kind: &ItemKind, row: ListItem) {
+    let (order, gid, title) = kind_group(kind);
+    match groups.iter_mut().find(|g| g.id == gid) {
+        Some(g) => g.items.push(row),
+        None => {
+            let at = groups.iter().position(|g| group_order(g.id) > order).unwrap_or(groups.len());
+            groups.insert(at, Group { id: gid, title, items: vec![row] });
+        },
+    }
+}
+
+/// Sidebar links of the rows of a list on a page at `root`.
+fn list_links(rows: &[ListItem], root: &str) -> Vec<SideLink> {
+    rows.iter()
+        .map(|r| SideLink {
+            name: r.name.clone(),
+            kind: r.kind,
+            href: format!("{root}{}", r.href),
+            current: false,
+        })
+        .collect()
+}
+
+/// Sidebar blocks of the item groups of a page at `root`.
+fn group_blocks(groups: &[Group], root: &str) -> Vec<SideBlock> {
+    groups
+        .iter()
+        .filter(|g| !g.items.is_empty())
+        .map(|g| SideBlock {
+            title: g.title.to_string(),
+            href: format!("#{}", g.id),
+            links: list_links(&g.items, root),
+        })
+        .collect()
+}
+
+/// Sidebar blocks of the member sections of a page.
+fn section_blocks(sections: &[Section]) -> Vec<SideBlock> {
+    sections
+        .iter()
+        .map(|s| SideBlock {
+            title: match &s.from {
+                Some(from) => format!("From {}", from.name),
+                None => s.title.to_string(),
+            },
+            href: format!("#{}", s.id),
+            links: s
+                .members
+                .iter()
+                .map(|m| SideLink {
+                    name: m.name.clone(),
+                    kind: m.kind,
+                    href: format!("#{}", m.id),
+                    current: false,
+                })
+                .collect(),
+        })
+        .collect()
+}
+
+/// JSON string literal of `s`, also safe inside a script.
+fn json_string(s: &str) -> String {
+    let mut out = String::from("\"");
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '<' => out.push_str("\\u003c"),
+            c if (c as u32) < 0x20 || c == '\u{2028}' || c == '\u{2029}' => {
+                out.push_str(&format!("\\u{:04x}", c as u32));
+            },
+            c => out.push(c),
+        }
+    }
+    out.push('"');
     out
 }
 

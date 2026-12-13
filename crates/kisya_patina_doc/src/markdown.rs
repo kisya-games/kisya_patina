@@ -82,6 +82,20 @@ pub fn render(text: &str, root: &str, links: &Links, scopes: &[String]) -> Strin
     out
 }
 
+/// Words of the Markdown `text` without its markup, on one line.
+pub fn plain(text: &str) -> String {
+    let mut callback = |_: BrokenLink| Some((CowStr::from(""), CowStr::from("")));
+    let mut out = String::new();
+    for event in Parser::new_with_broken_link_callback(text, options(), Some(&mut callback)) {
+        match event {
+            Event::Text(t) | Event::Code(t) => out.push_str(&t),
+            Event::SoftBreak | Event::HardBreak => out.push(' '),
+            _ => {},
+        }
+    }
+    out
+}
+
 /// First paragraph of `text`.
 pub fn summary(text: &str) -> String {
     let mut out = Vec::new();

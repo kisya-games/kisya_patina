@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block content %}
+<div class="title">
+  <h1><span class="what">All items</span> <span class="path">{{ layout.krate }}</span></h1>
+</div>
+{% call m::groups(groups, layout.root) %}{% endcall %}
+{% endblock %}

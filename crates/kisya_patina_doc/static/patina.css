@@ -1,154 +1,185 @@
-/* patina doc: docs.rs structure, Zed (One Dark) colors */
-@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap");
+/* patina doc: docs.rs structure on Luxa CSS (static/luxa.css, loaded first): its utilities (flex, gap-*, hide),
+   scales --text-* and --space-*, radii --rounded-*, easing curves --fluid/--sharp/--elastic/--impact.
+   Colors are the Ayu theme, Mirage when dark and Light when light, through the Luxa variables (--neutral-*, --red,
+   --green...). Values come from the ayu@9.1.0 package, their names there are in the comments. Same look as Kisya CI. */
+:root{color-scheme:dark light;
+  --base-size:106.25%;  /* 1rem = 17px: the Luxa scales are in rem */
+  --neutral-01:light-dark(#fcfcfc,#242936);  /* page: editor.bg */
+  --neutral-02:light-dark(#f8f9fa,#1f2430);  /* top bar, sidebar: ui.bg */
+  --neutral-03:light-dark(#ebeef0,#181c26);  /* code: surface.sunk */
+  --neutral-04:light-dark(#6b7d8f1f,#171b24);  /* lines: ui.line */
+  --neutral-05:light-dark(#828e9f59,#707a8c70);  /* borders on hover: editor.indentGuide.active */
+  --neutral-06:light-dark(#828e9f,#707a8c);  /* faint text: ui.fg */
+  --neutral-07:color-mix(in oklch,var(--neutral-10) 72%,var(--neutral-06));  /* dim text */
+  --neutral-08:color-mix(in oklch,var(--neutral-10) 82%,var(--neutral-06));
+  --neutral-09:color-mix(in oklch,var(--neutral-10) 92%,var(--neutral-06));
+  --neutral-10:light-dark(#5c6166,#cccac2);  /* text: editor.fg */
+  --neutral-11:light-dark(#43474b,#e0ded7);
+  --neutral-12:light-dark(#2b2e31,#f2f1ec);
+  --red:light-dark(#e65050,#ff6666);  /* common.error */
+  --orange:light-dark(#cf6610,#ffa659);  /* palette.orange.l1 / syntax.keyword */
+  --amber:light-dark(#f29718,#ffcc66);  /* common.accent */
+  --yellow:light-dark(#eba400,#ffcd66);  /* syntax.func */
+  --lime:light-dark(#86b300,#d5ff80);  /* syntax.string */
+  --green:light-dark(#719700,#87d96c);  /* palette.green.l1 / vcs.added */
+  --teal:light-dark(#4cbf99,#95e6cb);  /* syntax.regexp */
+  --cyan:light-dark(#55b4d4,#5ccfe6);  /* syntax.tag */
+  --blue:light-dark(#22a4e6,#73d0ff);  /* syntax.entity */
+  --indigo:light-dark(#4393ae,#50b6cb);  /* palette.indigo.l1 */
+  --purple:light-dark(#a37acc,#dfbfff);  /* syntax.constant */
+  --pink:light-dark(#f2a191,#f29e74);  /* syntax.operator */
+  /* roles */
+  --bg:var(--neutral-01);--panel:var(--neutral-02);--code:var(--neutral-03);--line:var(--neutral-04);--line2:var(--neutral-05);
+  --faint:var(--neutral-06);--dim:var(--neutral-07);--fg:var(--neutral-10);
+  --hover:light-dark(#6b7d8f1f,#69758c1f);--sel:light-dark(#6b7d8f2e,#63759938);  /* ui.selection */
+  --accent:var(--purple);  /* Ayu magenta (syntax.constant) instead of the yellow common.accent */
+  --link:var(--blue);
+  /* syntax and kinds of items */
+  --kw:var(--orange);--fn:var(--yellow);--str:var(--lime);--cm:var(--faint);
+  --k-record:var(--blue);--k-interface:var(--cyan);--k-enum:var(--purple);--k-type:var(--teal);--k-mod:var(--amber);
+  --text-00:calc(var(--text-01) * .9);  /* small text: one step below the Luxa scale */
+  --dur:120ms;  /* twice as fast as the 240ms of the Luxa recipes */
+  --top:48px;
+  --sans:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace}
+*{min-width:0}
+html,body{line-height:1.6}
+html{scroll-padding-top:calc(var(--top) + 12px)}
+body{background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:var(--text-01);overflow-x:clip}
+/* the .hide of Luxa has no !important, and display:flex/grid of ours would win */
+.hide{display:none!important}
+b,strong{font-weight:600}
+a{color:var(--link);text-decoration:none}a:hover{text-decoration:underline}
+code,pre{font-family:var(--mono);font-size:var(--text-00)}
+:not(pre)>code{background:var(--code);padding:.1em .3em;border-radius:var(--rounded-sm)}
+::selection{background:light-dark(#035bd626,#409fff40)}  /* editor.selection.active */
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 
-:root {
-  color-scheme: dark;
-  --bg: #282c33; --panel: #2f343e; --code: #21242b; --hover: #363c46; --sel: #3b414d;
-  --line: #3c414b; --fg: #dce0e5; --dim: #a9afbc; --faint: #6b717d;
-  --link: #74ade8; --accent: #74ade8;
-  --kw: #b477cf; --ty: #6eb4bf; --fn: #73ade9; --str: #a1c181; --cm: #5d636f; --enum: #dfc184; --mod: #74ade8;
-  --sans: "IBM Plex Sans", system-ui, sans-serif;
-  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
-}
-@media (prefers-color-scheme: light) {
-  :root {
-    color-scheme: light;
-    --bg: #ffffff; --panel: #f5f5f5; --code: #f5f5f5; --hover: #ececec; --sel: #e3e3e3;
-    --line: #e0e0e0; --fg: #000000; --dim: #5a5a5a; --faint: #8e8e8e;
-    --link: #3873ad; --accent: #3873ad;
-    --kw: #8959a8; --ty: #ad378a; --fn: #ad7c37; --str: #718c00; --cm: #8e908c; --enum: #2a7a62; --mod: #3873ad;
-  }
-}
+a,button,input,.side li>a{transition:background-color var(--dur) var(--fluid),border-color var(--dur) var(--fluid),color var(--dur) var(--fluid),box-shadow var(--dur) var(--fluid),opacity var(--dur) var(--fluid)}
+.page{animation:rise .16s var(--fluid)}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}}
 
-* { box-sizing: border-box; min-width: 0; }
-html, body { margin: 0; }
-body { background: var(--bg); color: var(--fg); font: 15px/1.6 var(--sans); }
-a { color: var(--link); text-decoration: none; }
-a:hover { text-decoration: underline; }
-code, pre { font-family: var(--mono); font-size: 13.5px; }
-:not(pre) > code { background: var(--code); padding: 0.1em 0.3em; border-radius: 3px; }
+/* top bar */
+.top{position:sticky;top:0;z-index:3;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,560px) minmax(0,1fr);align-items:center;gap:var(--space-01);height:var(--top);padding:0 var(--space-01);background:var(--panel);border-bottom:1px solid var(--line)}
+.top .brand{color:var(--fg);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top .brand:hover{text-decoration:none;color:var(--accent)}
+.top .version{color:var(--faint);font-family:var(--mono);font-size:var(--text-00);white-space:nowrap}
+.search{display:flex;align-items:center;gap:8px;width:100%;height:32px;padding:0 10px;border:1px solid var(--line2);border-radius:var(--rounded-sm);background:var(--bg);color:var(--faint);cursor:text;transition:border-color var(--dur) var(--fluid)}
+.search:hover{border-color:var(--faint)}
+.search:focus-within{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.search svg{flex:none}
+.search input{flex:1;height:100%;padding:0;border:0;outline:0;background:none;color:var(--fg);font:inherit;font-size:max(16px,var(--text-01))}
+.search input::placeholder{color:var(--faint)}
+.search input::-webkit-search-cancel-button{cursor:pointer}
+.menu-btn{display:none;flex:none;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:var(--rounded-sm);background:none;color:var(--dim);cursor:pointer}
+.menu-btn:hover,.menu-btn[aria-expanded=true]{background:var(--hover);color:var(--fg)}
 
-/* ---------- top bar ---------- */
-.top {
-  position: sticky; top: 0; z-index: 2;
-  display: flex; align-items: center; gap: 16px;
-  height: 48px; padding: 0 16px; background: var(--panel); border-bottom: 1px solid var(--line);
-}
-.top .crate { color: var(--fg); font-weight: 600; }
-.top .version { color: var(--dim); font-family: var(--mono); font-size: 13px; }
-.top input {
-  margin-left: auto; width: min(420px, 50vw); height: 32px; padding: 0 10px;
-  background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 4px; font: 14px var(--sans);
-}
-.top input:focus { outline: none; border-color: var(--accent); }
+/* sidebar: like the one of rustdoc. "All items", the page and its sections, then "In <parent>" and the siblings */
+.wrap{display:flex}
+.side{width:260px;flex-shrink:0;position:sticky;top:var(--top);height:calc(100vh - var(--top));overflow-y:auto;overscroll-behavior:contain;background:var(--panel);border-right:1px solid var(--line);padding:var(--space-01) 0 var(--space-04);scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
+.side a{color:var(--dim)}
+.side a:hover{color:var(--fg);text-decoration:none}
+.side .all{display:block;padding:2px 16px;font-size:var(--text-00)}
+/* Three levels that look different: the page (kind label over its name in the kind color), section labels (small
+   caps, faint), entries (types in the color of their kind, fields and functions plain). "In <parent>" below a line. */
+.side h2{margin:0;font-weight:500;line-height:1.35;overflow-wrap:anywhere}
+.side h2.location,.side h2.parent{padding:10px 16px 2px;font-size:var(--text-02)}
+.side h2 a{font-family:var(--mono);font-weight:500;color:var(--kc,var(--fg))}
+.side h2 a:hover{color:color-mix(in oklch,var(--kc,var(--fg)) 65%,var(--neutral-12));text-decoration:none}
+.side h2.location::before,.side h2.parent .lbl{display:block;margin-bottom:1px;color:var(--faint);font:500 .7rem/1.4 var(--sans);letter-spacing:.06em;text-transform:uppercase}
+.side h2.location:has(>a.record)::before{content:"Record"}
+.side h2.location:has(>a.interface)::before{content:"Interface"}
+.side h2.location:has(>a.enum)::before{content:"Enum"}
+.side h2.location:has(>a.type)::before{content:"Type alias"}
+.side h2.location:has(>a.mod)::before{content:"Module"}
+.side h2.location:has(>a[class=""])::before{content:"Project"}
+.side h2.parent{margin-top:var(--space-02);padding-top:var(--space-01);border-top:1px solid var(--line);font-size:var(--text-01)}
+.sblock{margin-top:12px}
+.sblock h3{margin:0 0 1px;padding:0 16px;font:500 .7rem/1.6 var(--sans);letter-spacing:.06em;text-transform:uppercase}
+.sblock h3,.sblock h3 a{color:var(--faint)}
+.sblock h3 a:hover{color:var(--fg);text-decoration:none}
+.side ul{list-style:none;margin:0;padding:0}
+.side li>a{display:block;padding:1px 16px 1px 22px;font-family:var(--mono);font-size:var(--text-00);color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:2px solid transparent;transition:background-color var(--dur) var(--fluid),color var(--dur) var(--fluid),border-color var(--dur) var(--fluid),padding-left var(--dur) var(--elastic)}
+.side li>a:is(.record,.interface,.enum,.type,.mod){color:color-mix(in oklch,var(--kc) 80%,var(--fg))}
+.side li>a:hover{background:var(--hover);color:var(--fg)}
+.side li>a:is(.record,.interface,.enum,.type,.mod):hover{color:var(--kc)}
+.side li>a.current{background:var(--sel);color:var(--kc,var(--fg));border-left-color:var(--accent);font-weight:500}
+@media (min-width:761px){.side li>a:hover{padding-left:26px}}
 
-.wrap { display: flex; }
+/* main */
+main{flex:1;padding:var(--space-02) var(--space-04) var(--space-06)}
+.title{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;margin-bottom:var(--space-01)}
+h1{flex:1;font-size:var(--text-04);font-weight:500;line-height:1.3;overflow-wrap:anywhere}
+h1 .what{color:var(--dim);font-weight:400}
+h1 .path{font-family:var(--mono);font-size:.92em}
+h1 .path a{color:var(--fg)}
+.title .src{color:var(--faint);font-family:var(--mono);font-size:var(--text-00)}
+.title .src:hover{color:var(--fg)}
+main h2{margin:var(--space-03) 0 var(--space-01);padding-bottom:4px;font-size:var(--text-02);font-weight:500;border-bottom:1px solid var(--line)}
+main h2 .n{color:var(--faint);font-size:var(--text-00);font-weight:400;margin-left:6px}
+main h2>a.interface{font-family:var(--mono);font-size:.95em}
+.anchor{position:absolute;left:-1.1em;color:var(--faint);opacity:0;text-decoration:none!important;font-weight:400}
+h2:hover>.anchor,.member:hover .anchor{opacity:1}
+.anchor:hover{color:var(--accent)}
+.meta{color:var(--dim);margin:0 0 var(--space-01)}
+dl.kv{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:2px var(--space-03);margin:0 0 var(--space-01)}
+dl.kv dt{color:var(--faint)}
+dl.kv dd{margin:0;overflow-wrap:anywhere}
+dl.kv a{font-family:var(--mono);font-size:var(--text-00)}
 
-/* ---------- sidebar ---------- */
-.side {
-  width: 250px; flex-shrink: 0; position: sticky; top: 48px; height: calc(100vh - 48px); overflow-y: auto;
-  background: var(--panel); border-right: 1px solid var(--line); padding: 12px 0 24px; font-size: 14px;
-}
-.grp + .grp { margin-top: 10px; }
-.grp h3 { display: flex; align-items: center; margin: 0; padding: 0 12px 0 6px; font-size: 14px; font-weight: 500; border-left: 2px solid transparent; }
-.grp h3:hover { background: var(--hover); }
-.grp h3:has(a.current) { background: var(--sel); border-left-color: var(--accent); }
-.grp h3 > a { flex: 1; align-self: stretch; display: flex; align-items: center; padding: 3px 4px; color: var(--fg); overflow-wrap: anywhere; }
-.grp h3 > a:hover { text-decoration: none; }
-.grp h3 .n { color: var(--faint); font-size: 12px; font-family: var(--mono); }
-.tog {
-  width: 22px; height: 22px; display: grid; place-items: center; flex-shrink: 0;
-  border: 0; background: none; color: var(--faint); cursor: pointer; padding: 0; border-radius: 3px;
-}
-.tog:hover { color: var(--fg); }
-.tog svg { transition: transform .12s; }
-.grp.collapsed .tog svg { transform: rotate(-90deg); }
-.grp.collapsed ul { display: none; }
-.side.filtering .grp.collapsed ul { display: block; }
-.side ul { list-style: none; margin: 2px 0 0; padding: 0; }
-.side li a {
-  display: block; padding: 2px 12px 2px 36px; color: var(--dim); font-family: var(--mono); font-size: 13px;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-left: 2px solid transparent;
-}
-.side li a:hover { background: var(--hover); color: var(--fg); text-decoration: none; }
-.side li a.current { background: var(--sel); color: var(--fg); border-left-color: var(--accent); }
-.side li a.current:hover { background: var(--sel); }
+pre.decl,.docblock pre{margin:0 0 var(--space-01);padding:10px 14px;background:var(--code);border-radius:var(--rounded-sm);overflow-x:auto;line-height:1.55}
+pre.decl{white-space:pre-wrap;overflow-wrap:anywhere}
+.docblock p{margin:0 0 10px}
+.docblock ul,.docblock ol{margin:0 0 10px;padding-left:1.5em}
+.docblock h3,.docblock h4,.docblock h5{margin:18px 0 8px;font-size:var(--text-02);font-weight:500}
+.docblock h4,.docblock h5{font-size:var(--text-01)}
+.docblock table{border-collapse:collapse;margin:0 0 10px}
+.docblock td,.docblock th{border:1px solid var(--line);padding:2px 8px}
+.docblock blockquote{margin:0 0 10px;padding-left:12px;border-left:2px solid var(--line2);color:var(--dim)}
 
-/* ---------- main ---------- */
-main { flex: 1; max-width: 960px; padding: 20px 36px 80px; }
-.title { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
-h1 { flex: 1; margin: 0; font-size: 24px; font-weight: 500; line-height: 1.3; overflow-wrap: anywhere; }
-h1 .what { color: var(--fg); }
-h1 .path { font-family: var(--mono); font-size: 22px; font-weight: 400; }
-h1 .path a { color: var(--fg); }
-.src { font-size: 13px; color: var(--dim); }
-.src a { color: var(--dim); font-family: var(--mono); }
+/* syntax and kinds */
+.kw{color:var(--kw)}
+.fn{color:var(--fn)}
+.str{color:var(--str)}
+.cm{color:var(--cm);font-style:italic}
+.ty{color:var(--k-record)}
+.record{--kc:var(--k-record)}.interface{--kc:var(--k-interface)}.enum{--kc:var(--k-enum)}.type{--kc:var(--k-type)}.mod{--kc:var(--k-mod)}.fn{--kc:var(--fn)}
+:is(.record,.interface,.enum,.type,.mod){color:var(--kc)}
 
-h2 {
-  margin: 36px 0 12px; padding-bottom: 4px; font-size: 19px; font-weight: 500;
-  border-bottom: 1px solid var(--line);
-}
-h2 .n { color: var(--faint); font-size: 14px; font-weight: 400; margin-left: 6px; }
+/* fields, functions, globals */
+.member{margin:0 -10px 6px;padding:4px 10px;border-radius:var(--rounded-sm);border-left:2px solid transparent}
+.member:target{background:var(--sel);border-left-color:var(--accent)}
+.member>.sig{font-family:var(--mono);font-size:var(--text-01);font-weight:500;overflow-wrap:anywhere}
+.member>.sig .anchor{left:-.9em}
+.member>.docblock{margin:2px 0 0 24px;color:var(--dim)}
+.member>.docblock p{margin:0 0 4px}
 
-pre.decl, .docblock pre {
-  margin: 0 0 16px; padding: 12px 14px; background: var(--code);
-  border-radius: 4px; overflow-x: auto; line-height: 1.55;
-}
-pre.decl { white-space: pre-wrap; overflow-wrap: anywhere; }
-.docblock { max-width: 75ch; }
-.docblock p { margin: 0 0 10px; }
-.docblock h3, .docblock h4, .docblock h5 { margin: 18px 0 8px; font-weight: 500; }
-.docblock table { border-collapse: collapse; margin: 0 0 10px; }
-.docblock td, .docblock th { border: 1px solid var(--line); padding: 2px 8px; }
-.meta { color: var(--dim); font-size: 14px; margin: -6px 0 16px; }
-
-/* syntax */
-.kw { color: var(--kw); }
-.ty, a.ty { color: var(--ty); }
-.fn { color: var(--fn); }
-.str { color: var(--str); }
-.cm { color: var(--cm); }
-.record, .interface, .type { color: var(--ty); }
-.enum { color: var(--enum); }
-.mod { color: var(--mod); }
-
-/* fields, variants, functions */
-.member { margin: 0 0 14px; scroll-margin-top: 60px; }
-.member > .sig {
-  font-family: var(--mono); font-size: 14px; font-weight: 500; position: relative;
-  padding: 2px 0; overflow-wrap: anywhere;
-}
-.member > .sig .anchor { position: absolute; left: -16px; color: var(--faint); opacity: 0; text-decoration: none; }
-.member:hover > .sig .anchor { opacity: 1; }
-.member > .docblock { margin: 2px 0 0 24px; color: var(--dim); }
-.member > .docblock p { margin: 0 0 4px; }
-.member:target > .sig { background: var(--sel); }
-
-/* item lists (module index, used by): rustdoc-style two columns, stacks when narrow */
-.items { margin: 0; }
-.item { display: grid; grid-template-columns: 220px 1fr; gap: 0 20px; padding: 3px 0; }
-.item > a { font-family: var(--mono); font-size: 14px; overflow-wrap: anywhere; }
-.item > .summary { color: var(--dim); }
-.item > .summary p { margin: 0; }
-.item > .summary .note { color: var(--faint); font-size: 13px; }
+/* item lists (module index, all items, used by, search): two columns, stacked when narrow */
+.items{margin:0 -10px}
+.item{display:grid;grid-template-columns:minmax(0,240px) minmax(0,1fr);gap:0 20px;padding:3px 10px;border-radius:var(--rounded-sm)}
+.item:hover{background:var(--hover)}
+.item.sel{background:var(--sel);box-shadow:inset 2px 0 var(--accent)}
+.item>a{font-family:var(--mono);overflow-wrap:anywhere}
+.item>.summary{color:var(--dim)}
+.item>.summary p{margin:0}
+.item>.summary .k{margin-right:8px;color:var(--faint);font-size:var(--text-00)}
 
 /* source pages */
-pre.source { margin: 0; padding: 12px 0; background: var(--code); border-radius: 4px; overflow-x: auto; line-height: 1.55; }
-pre.source .line { display: block; padding-right: 14px; scroll-margin-top: 60px; }
-pre.source .line:target { background: var(--sel); }
-pre.source .ln {
-  display: inline-block; width: 4.5em; margin-right: 14px; padding-right: 10px;
-  text-align: right; color: var(--faint); border-right: 1px solid var(--line); user-select: none;
-}
+pre.source{margin:0;padding:10px 0;background:var(--code);border-radius:var(--rounded-sm);overflow-x:auto;line-height:1.55}
+pre.source .line{display:block;padding-right:14px}
+pre.source .line:target{background:var(--sel)}
+pre.source .ln{display:inline-block;width:4.5em;margin-right:14px;padding-right:10px;text-align:right;color:var(--faint);border-right:1px solid var(--line);user-select:none}
+pre.source .ln:hover{color:var(--fg);text-decoration:none}
 
-.hidden { display: none !important; }
-
-@media (max-width: 760px) {
-  .top { flex-wrap: wrap; height: auto; padding: 8px 12px; gap: 6px 12px; }
-  .top input { order: 3; width: 100%; margin-left: 0; }
-  .wrap { display: block; }
-  .side { width: auto; height: auto; position: static; border-right: 0; border-bottom: 1px solid var(--line); }
-  main { padding: 16px 16px 60px; scroll-margin-top: 100px; }
-  .item { grid-template-columns: 1fr; padding: 6px 0; }
+@media (max-width:760px){
+  .top{grid-template-columns:auto minmax(0,1fr);gap:8px;padding:0 12px}
+  .menu-btn{display:grid}
+  .search{min-width:120px}
+  .top .version{display:none}
+  .side{display:none;position:fixed;top:var(--top);left:0;bottom:0;z-index:2;width:min(320px,86vw);height:auto;box-shadow:0 6px 20px light-dark(#6b7d8f26,#0000004d)}
+  .side.open{display:block;animation:slide var(--dur) var(--fluid)}
+  main{padding:var(--space-01) 16px var(--space-05)}
+  .item{grid-template-columns:1fr;padding:6px 10px}
+  .anchor{display:none}
 }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@keyframes slide{from{transform:translateX(-12px);opacity:0}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
