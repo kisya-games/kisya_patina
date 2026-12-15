@@ -31,6 +31,8 @@ struct Layout {
 /// then the page next to its siblings.
 #[derive(Default)]
 struct Sidebar {
+    /// Kind of the page, shown above `location`.
+    label: &'static str,
     location: Option<SideLink>,
     blocks: Vec<SideBlock>,
     parent: Option<SideLink>,
@@ -526,6 +528,7 @@ impl<'a> Site<'a> {
             })
             .collect();
         let side = Sidebar {
+            label: "Project",
             location: Some(SideLink { current: true, ..self.crate_link("") }),
             blocks: vec![self.modules_block("", None)],
             ..Sidebar::default()
@@ -561,6 +564,7 @@ impl<'a> Site<'a> {
             })
             .collect();
         let side = Sidebar {
+            label: "Project",
             location: Some(SideLink {
                 name: "All items".to_string(),
                 kind: "",
@@ -634,6 +638,7 @@ impl<'a> Site<'a> {
         let mut blocks = group_blocks(&groups, root);
         blocks.extend(section_blocks(&sections));
         let side = Sidebar {
+            label: "Module",
             location: Some(SideLink {
                 name: name.clone(),
                 kind: "mod",
@@ -744,6 +749,7 @@ impl<'a> Site<'a> {
         }
         let module_href = self.module_href(item.module);
         let side = Sidebar {
+            label: kind_label(&item.kind),
             location: Some(SideLink {
                 name: item.name.clone(),
                 kind: kind_class(&item.kind),
@@ -793,6 +799,7 @@ impl<'a> Site<'a> {
             .collect();
         files.sort_by(|a, b| a.name.cmp(&b.name));
         let side = Sidebar {
+            label: "Module",
             location: Some(SideLink {
                 name: self.module_name(i),
                 kind: "mod",

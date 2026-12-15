@@ -5,6 +5,6 @@
   <h1><span class="what">Overview</span> <span class="path">{{ layout.krate }}</span></h1>
 </div>
 {% if !doc.is_empty() %}<div class="docblock">{{ doc|safe }}</div>{% endif %}
-<h2 id="modules"><a class="anchor" href="#modules">&sect;</a>Modules<span class="n">{{ modules.len() }}</span></h2>
+{% call m::heading("modules", "Modules", modules.len()) %}{% endcall %}
 {% call m::rows(modules, layout.root) %}{% endcall %}
 {% endblock %}

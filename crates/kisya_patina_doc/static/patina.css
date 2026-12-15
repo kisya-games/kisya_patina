@@ -1,7 +1,7 @@
 /* patina doc: docs.rs structure on Luxa CSS (static/luxa.css, loaded first): its utilities (flex, gap-*, hide),
    scales --text-* and --space-*, radii --rounded-*, easing curves --fluid/--sharp/--elastic/--impact.
-   Colors are the Ayu theme, Mirage when dark and Light when light, through the Luxa variables (--neutral-*, --red,
-   --green...). Values come from the ayu@9.1.0 package, their names there are in the comments. Same look as Kisya CI. */
+   Colors are the Ayu theme, Mirage when dark and Light when light, through the Luxa variables (--neutral-*, --orange,
+   --blue...). Values come from the ayu@9.1.0 package, their names there are in the comments. Same look as Kisya CI. */
 :root{color-scheme:dark light;
   --base-size:106.25%;  /* 1rem = 17px: the Luxa scales are in rem */
   --neutral-01:light-dark(#fcfcfc,#242936);  /* page: editor.bg */
@@ -11,23 +11,16 @@
   --neutral-05:light-dark(#828e9f59,#707a8c70);  /* borders on hover: editor.indentGuide.active */
   --neutral-06:light-dark(#828e9f,#707a8c);  /* faint text: ui.fg */
   --neutral-07:color-mix(in oklch,var(--neutral-10) 72%,var(--neutral-06));  /* dim text */
-  --neutral-08:color-mix(in oklch,var(--neutral-10) 82%,var(--neutral-06));
-  --neutral-09:color-mix(in oklch,var(--neutral-10) 92%,var(--neutral-06));
   --neutral-10:light-dark(#5c6166,#cccac2);  /* text: editor.fg */
-  --neutral-11:light-dark(#43474b,#e0ded7);
   --neutral-12:light-dark(#2b2e31,#f2f1ec);
-  --red:light-dark(#e65050,#ff6666);  /* common.error */
   --orange:light-dark(#cf6610,#ffa659);  /* palette.orange.l1 / syntax.keyword */
   --amber:light-dark(#f29718,#ffcc66);  /* common.accent */
   --yellow:light-dark(#eba400,#ffcd66);  /* syntax.func */
   --lime:light-dark(#86b300,#d5ff80);  /* syntax.string */
-  --green:light-dark(#719700,#87d96c);  /* palette.green.l1 / vcs.added */
   --teal:light-dark(#4cbf99,#95e6cb);  /* syntax.regexp */
   --cyan:light-dark(#55b4d4,#5ccfe6);  /* syntax.tag */
   --blue:light-dark(#22a4e6,#73d0ff);  /* syntax.entity */
-  --indigo:light-dark(#4393ae,#50b6cb);  /* palette.indigo.l1 */
   --purple:light-dark(#a37acc,#dfbfff);  /* syntax.constant */
-  --pink:light-dark(#f2a191,#f29e74);  /* syntax.operator */
   /* roles */
   --bg:var(--neutral-01);--panel:var(--neutral-02);--code:var(--neutral-03);--line:var(--neutral-04);--line2:var(--neutral-05);
   --faint:var(--neutral-06);--dim:var(--neutral-07);--fg:var(--neutral-10);
@@ -35,7 +28,7 @@
   --accent:var(--purple);  /* Ayu magenta (syntax.constant) instead of the yellow common.accent */
   --link:var(--blue);
   /* syntax and kinds of items */
-  --kw:var(--orange);--fn:var(--yellow);--str:var(--lime);--cm:var(--faint);
+  --kw:var(--orange);--fn:var(--yellow);--str:var(--lime);
   --k-record:var(--blue);--k-interface:var(--cyan);--k-enum:var(--purple);--k-type:var(--teal);--k-mod:var(--amber);
   --text-00:calc(var(--text-01) * .9);  /* small text: one step below the Luxa scale */
   --dur:120ms;  /* twice as fast as the 240ms of the Luxa recipes */
@@ -44,24 +37,25 @@
 *{min-width:0}
 html,body{line-height:1.6}
 html{scroll-padding-top:calc(var(--top) + 12px)}
-body{background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:var(--text-01);overflow-x:clip}
+body{background:var(--bg);color:var(--fg);font-family:var(--sans);overflow-x:clip}
 /* the .hide of Luxa has no !important, and display:flex/grid of ours would win */
 .hide{display:none!important}
 b,strong{font-weight:600}
-a{color:var(--link);text-decoration:none}a:hover{text-decoration:underline}
+a{color:var(--link);text-decoration:none}
+main a:hover:not(.anchor,.ln){text-decoration:underline}
 code,pre{font-family:var(--mono);font-size:var(--text-00)}
 :not(pre)>code{background:var(--code);padding:.1em .3em;border-radius:var(--rounded-sm)}
 ::selection{background:light-dark(#035bd626,#409fff40)}  /* editor.selection.active */
 :focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 
-a,button,input,.side li>a{transition:background-color var(--dur) var(--fluid),border-color var(--dur) var(--fluid),color var(--dur) var(--fluid),box-shadow var(--dur) var(--fluid),opacity var(--dur) var(--fluid)}
+a,button,input{transition:background-color var(--dur) var(--fluid),border-color var(--dur) var(--fluid),color var(--dur) var(--fluid),box-shadow var(--dur) var(--fluid),opacity var(--dur) var(--fluid)}
 .page{animation:rise .16s var(--fluid)}
 @keyframes rise{from{opacity:0;transform:translateY(8px)}}
 
 /* top bar */
 .top{position:sticky;top:0;z-index:3;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,560px) minmax(0,1fr);align-items:center;gap:var(--space-01);height:var(--top);padding:0 var(--space-01);background:var(--panel);border-bottom:1px solid var(--line)}
 .top .brand{color:var(--fg);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.top .brand:hover{text-decoration:none;color:var(--accent)}
+.top .brand:hover{color:var(--accent)}
 .top .version{color:var(--faint);font-family:var(--mono);font-size:var(--text-00);white-space:nowrap}
 .search{display:flex;align-items:center;gap:8px;width:100%;height:32px;padding:0 10px;border:1px solid var(--line2);border-radius:var(--rounded-sm);background:var(--bg);color:var(--faint);cursor:text;transition:border-color var(--dur) var(--fluid)}
 .search:hover{border-color:var(--faint)}
@@ -77,30 +71,24 @@ a,button,input,.side li>a{transition:background-color var(--dur) var(--fluid),bo
 .wrap{display:flex}
 .side{width:260px;flex-shrink:0;position:sticky;top:var(--top);height:calc(100vh - var(--top));overflow-y:auto;overscroll-behavior:contain;background:var(--panel);border-right:1px solid var(--line);padding:var(--space-01) 0 var(--space-04);scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
 .side a{color:var(--dim)}
-.side a:hover{color:var(--fg);text-decoration:none}
+.side a:hover{color:var(--fg)}
 .side .all{display:block;padding:2px 16px;font-size:var(--text-00)}
 /* Three levels that look different: the page (kind label over its name in the kind color), section labels (small
    caps, faint), entries (types in the color of their kind, fields and functions plain). "In <parent>" below a line. */
-.side h2{margin:0;font-weight:500;line-height:1.35;overflow-wrap:anywhere}
-.side h2.location,.side h2.parent{padding:10px 16px 2px;font-size:var(--text-02)}
+.side h2{font-weight:500;line-height:1.35;overflow-wrap:anywhere}
+.side h2.location{padding:10px 16px 2px;font-size:var(--text-02)}
 .side h2 a{font-family:var(--mono);font-weight:500;color:var(--kc,var(--fg))}
-.side h2 a:hover{color:color-mix(in oklch,var(--kc,var(--fg)) 65%,var(--neutral-12));text-decoration:none}
-.side h2.location::before,.side h2.parent .lbl{display:block;margin-bottom:1px;color:var(--faint);font:500 .7rem/1.4 var(--sans);letter-spacing:.06em;text-transform:uppercase}
-.side h2.location:has(>a.record)::before{content:"Record"}
-.side h2.location:has(>a.interface)::before{content:"Interface"}
-.side h2.location:has(>a.enum)::before{content:"Enum"}
-.side h2.location:has(>a.type)::before{content:"Type alias"}
-.side h2.location:has(>a.mod)::before{content:"Module"}
-.side h2.location:has(>a[class=""])::before{content:"Project"}
-.side h2.parent{margin-top:var(--space-02);padding-top:var(--space-01);border-top:1px solid var(--line);font-size:var(--text-01)}
+.side h2 a:hover{color:color-mix(in oklch,var(--kc,var(--fg)) 65%,var(--neutral-12))}
+.side h2 .lbl,.sblock h3{font:500 .7rem/1.6 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+.side h2 .lbl{display:block;margin-bottom:1px;line-height:1.4}
+.side h2.parent{margin-top:var(--space-02);padding:var(--space-01) 16px 2px;border-top:1px solid var(--line);font-size:var(--text-01)}
 .sblock{margin-top:12px}
-.sblock h3{margin:0 0 1px;padding:0 16px;font:500 .7rem/1.6 var(--sans);letter-spacing:.06em;text-transform:uppercase}
-.sblock h3,.sblock h3 a{color:var(--faint)}
-.sblock h3 a:hover{color:var(--fg);text-decoration:none}
+.sblock h3{margin:0 0 1px;padding:0 16px}
+.sblock h3 a{color:var(--faint)}
 .side ul{list-style:none;margin:0;padding:0}
 .side li>a{display:block;padding:1px 16px 1px 22px;font-family:var(--mono);font-size:var(--text-00);color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:2px solid transparent;transition:background-color var(--dur) var(--fluid),color var(--dur) var(--fluid),border-color var(--dur) var(--fluid),padding-left var(--dur) var(--elastic)}
 .side li>a:is(.record,.interface,.enum,.type,.mod){color:color-mix(in oklch,var(--kc) 80%,var(--fg))}
-.side li>a:hover{background:var(--hover);color:var(--fg)}
+.side li>a:hover{background:var(--hover)}
 .side li>a:is(.record,.interface,.enum,.type,.mod):hover{color:var(--kc)}
 .side li>a.current{background:var(--sel);color:var(--kc,var(--fg));border-left-color:var(--accent);font-weight:500}
 @media (min-width:761px){.side li>a:hover{padding-left:26px}}
@@ -116,8 +104,8 @@ h1 .path a{color:var(--fg)}
 .title .src:hover{color:var(--fg)}
 main h2{margin:var(--space-03) 0 var(--space-01);padding-bottom:4px;font-size:var(--text-02);font-weight:500;border-bottom:1px solid var(--line)}
 main h2 .n{color:var(--faint);font-size:var(--text-00);font-weight:400;margin-left:6px}
-main h2>a.interface{font-family:var(--mono);font-size:.95em}
-.anchor{position:absolute;left:-1.1em;color:var(--faint);opacity:0;text-decoration:none!important;font-weight:400}
+main h2>.interface{font-family:var(--mono);font-size:.95em}
+.anchor{position:absolute;left:-1.1em;color:var(--faint);opacity:0;font-weight:400}
 h2:hover>.anchor,.member:hover .anchor{opacity:1}
 .anchor:hover{color:var(--accent)}
 .meta{color:var(--dim);margin:0 0 var(--space-01)}
@@ -126,7 +114,8 @@ dl.kv dt{color:var(--faint)}
 dl.kv dd{margin:0;overflow-wrap:anywhere}
 dl.kv a{font-family:var(--mono);font-size:var(--text-00)}
 
-pre.decl,.docblock pre{margin:0 0 var(--space-01);padding:10px 14px;background:var(--code);border-radius:var(--rounded-sm);overflow-x:auto;line-height:1.55}
+pre.decl,.docblock pre,pre.source{background:var(--code);border-radius:var(--rounded-sm);overflow-x:auto;line-height:1.55}
+pre.decl,.docblock pre{margin:0 0 var(--space-01);padding:10px 14px}
 pre.decl{white-space:pre-wrap;overflow-wrap:anywhere}
 .docblock p{margin:0 0 10px}
 .docblock ul,.docblock ol{margin:0 0 10px;padding-left:1.5em}
@@ -140,7 +129,6 @@ pre.decl{white-space:pre-wrap;overflow-wrap:anywhere}
 .kw{color:var(--kw)}
 .fn{color:var(--fn)}
 .str{color:var(--str)}
-.cm{color:var(--cm);font-style:italic}
 .ty{color:var(--k-record)}
 .record{--kc:var(--k-record)}.interface{--kc:var(--k-interface)}.enum{--kc:var(--k-enum)}.type{--kc:var(--k-type)}.mod{--kc:var(--k-mod)}.fn{--kc:var(--fn)}
 :is(.record,.interface,.enum,.type,.mod){color:var(--kc)}
@@ -164,11 +152,11 @@ pre.decl{white-space:pre-wrap;overflow-wrap:anywhere}
 .item>.summary .k{margin-right:8px;color:var(--faint);font-size:var(--text-00)}
 
 /* source pages */
-pre.source{margin:0;padding:10px 0;background:var(--code);border-radius:var(--rounded-sm);overflow-x:auto;line-height:1.55}
+pre.source{margin:0;padding:10px 0}
 pre.source .line{display:block;padding-right:14px}
 pre.source .line:target{background:var(--sel)}
 pre.source .ln{display:inline-block;width:4.5em;margin-right:14px;padding-right:10px;text-align:right;color:var(--faint);border-right:1px solid var(--line);user-select:none}
-pre.source .ln:hover{color:var(--fg);text-decoration:none}
+pre.source .ln:hover{color:var(--fg)}
 
 @media (max-width:760px){
   .top{grid-template-columns:auto minmax(0,1fr);gap:8px;padding:0 12px}

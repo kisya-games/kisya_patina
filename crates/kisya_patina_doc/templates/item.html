@@ -18,11 +18,11 @@
 {% call m::sections(sections, layout.root) %}{% endcall %}
 
 {%- if !implementors.is_empty() %}
-<h2 id="implementors"><a class="anchor" href="#implementors">&sect;</a>Implementors<span class="n">{{ implementors.len() }}</span></h2>
+{% call m::heading("implementors", "Implementors", implementors.len()) %}{% endcall %}
 {% call m::rows(implementors, layout.root) %}{% endcall %}
 {%- endif %}
 
-<h2 id="used-by"><a class="anchor" href="#used-by">&sect;</a>Used by<span class="n">{{ used_by.len() }}</span></h2>
+{% call m::heading("used-by", "Used by", used_by.len()) %}{% endcall %}
 {%- if used_by.is_empty() %}
 <p class="meta">Nothing {% if !implementors.is_empty() %}else {% endif %}in this project refers to {{ name }}.</p>
 {%- else %}

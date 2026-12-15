@@ -10,9 +10,9 @@
 
 <dl class="kv">
   <dt>Depends on</dt>
-  <dd>{% if deps.is_empty() %}nothing{% else %}{% for d in deps %}{% if !loop.first %}, {% endif %}<a class="mod" href="{{ layout.root }}{{ d.href }}">{{ d.name }}</a>{% endfor %}{% endif %}</dd>
+  <dd>{% call m::mod_list(deps, layout.root) %}{% endcall %}</dd>
   <dt>Used by</dt>
-  <dd>{% if used_by.is_empty() %}nothing{% else %}{% for d in used_by %}{% if !loop.first %}, {% endif %}<a class="mod" href="{{ layout.root }}{{ d.href }}">{{ d.name }}</a>{% endfor %}{% endif %}</dd>
+  <dd>{% call m::mod_list(used_by, layout.root) %}{% endcall %}</dd>
 </dl>
 
 {%- if let Some(decl) = decl %}

@@ -11,6 +11,11 @@
 </section>
 {% endmacro %}
 
+{# Section heading with its anchor and count; the caller adds to the title. #}
+{% macro heading(id, title, n) %}
+<h2 id="{{ id }}"><a class="anchor" href="#{{ id }}">&sect;</a>{{ title }}{{ caller() }}<span class="n">{{ n }}</span></h2>
+{%- endmacro %}
+
 {% macro rows(items, root) %}
 <div class="items">
   {%- for item in items %}
@@ -22,21 +27,17 @@
 {% macro groups(groups, root) %}
 {%- for group in groups %}
 {%- if !group.items.is_empty() %}
-<h2 id="{{ group.id }}"><a class="anchor" href="#{{ group.id }}">&sect;</a>{{ group.title }}<span class="n">{{ group.items.len() }}</span></h2>
-<div class="items">
-  {%- for item in group.items %}
-  <div class="item"><a class="{{ item.kind }}" href="{{ root }}{{ item.href }}">{{ item.name }}</a><div class="summary">{{ item.summary|safe }}</div></div>
-  {%- endfor %}
-</div>
+{% call heading(group.id, group.title, group.items.len()) %}{% endcall %}
+{% call rows(group.items.as_slice(), root) %}{% endcall %}
 {%- endif %}
 {%- endfor %}
 {% endmacro %}
 
 {% macro sections(sections, root) %}
 {%- for section in sections %}
-<h2 id="{{ section.id }}"><a class="anchor" href="#{{ section.id }}">&sect;</a>{{ section.title }}
+{% call heading(section.id, section.title, section.members.len()) %}
   {%- if let Some(from) = section.from.as_ref() %} {% if from.href.is_empty() %}<span class="interface">{{ from.name }}</span>{% else %}<a class="interface" href="{{ root }}{{ from.href }}">{{ from.name }}</a>{% endif %}{% endif -%}
-  <span class="n">{{ section.members.len() }}</span></h2>
+{% endcall %}
 {%- for m in section.members %}
 <div class="member" id="{{ m.id }}">
   {%- for sig in m.sigs %}
@@ -46,4 +47,9 @@
 </div>
 {%- endfor %}
 {%- endfor %}
+{% endmacro %}
+
+{# Comma-separated module links, or "nothing". #}
+{% macro mod_list(links, root) %}
+{%- if links.is_empty() %}nothing{% else %}{% for d in links %}{% if !loop.first %}, {% endif %}<a class="mod" href="{{ root }}{{ d.href }}">{{ d.name }}</a>{% endfor %}{% endif -%}
 {% endmacro %}
